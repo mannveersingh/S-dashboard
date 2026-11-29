@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { LiveBadge, useLive } from "@/components/Shell";
 import { supabase } from "@/lib/supabase";
-import { BRANCH_NAME, PERIODS, PeriodKey, Staff, ZOHO, downloadCsv, loadStaff, mins, periodRange, today, when } from "@/lib/data";
+import { BRANCH_NAME, PERIODS, PeriodKey, Staff, ZOHO, downloadCsv, fetchAll, loadStaff, mins, periodRange, today, when } from "@/lib/data";
 
 type Kind = "calls" | "tasks";
 export default function Activity() {
@@ -25,8 +25,9 @@ export default function Activity() {
         : supabase.from("tasks").select("*").or(`and(created_time.gte.${r.from}T00:00:00+05:30,created_time.lte.${r.to}T23:59:59+05:30),and(closed_time.gte.${r.from}T00:00:00+05:30,closed_time.lte.${r.to}T23:59:59+05:30),and(due_date.gte.${r.from},due_date.lte.${r.to})`).order("due_date", { ascending: false });
     if (owners.length) q = q.in("owner_id", owners);
     if (status && !(kind === "tasks" && status === "Overdue")) q = q.eq(kind === "calls" ? "call_status" : "status", status);
-    q.limit(1000).then(async ({ data }: any) => {
-      setRows(data ?? []);
+    q = q.order("id");   // stable order for paging
+    fetchAll<any>((a, b) => q.range(a, b)).then(async (data: any[]) => {
+      setRows(data);
       const ids = [...new Set((data ?? []).map((x: any) => x.what_id).filter(Boolean))] as string[];
       const out: Record<string, any> = {};
       for (let i = 0; i < ids.length; i += 150) { const { data: ls } = await supabase.from("leads").select("id,full_name,phone,mobile,email").in("id", ids.slice(i, i + 150)); (ls ?? []).forEach((l: any) => (out[l.id] = l)); }
@@ -58,7 +59,7 @@ export default function Activity() {
         <div key={l as string} className="card kpi"><div className="l">{l}</div><div className={"v " + (l === "Overdue" && sum.over ? "bad" : "")}>{v}</div></div>)}</div>}
     <div className="card tbl" style={{ maxHeight: 680, opacity: loading ? 0.5 : 1 }}><table>
       <thead><tr>{(kind === "calls" ? ["When", "Team member", "Lead", "Phone", "Type", "Status", "Length"] : ["Task", "Team member", "Lead", "Phone", "Due", "Status", "Closed"]).map((h) => <th key={h} className="l">{h}</th>)}</tr></thead>
-      <tbody>{rows.map((x) => <tr key={x.id}>
+      <tbody>{rows.slice(0, 1500).map((x) => <tr key={x.id}>
         {kind === "calls" ? <td className="l">{when(x.created_time)}</td> : <td className="l" style={{ whiteSpace: "normal" }}><a target="_blank" href={ZOHO + "Tasks/" + x.id}>{x.subject}</a></td>}
         <td className="l"><Link href={`/user?id=${x.owner_id}`}>{names[x.owner_id] ?? "—"}</Link></td>
         <td className="l">{lead(x) ? <a target="_blank" href={ZOHO + "Leads/" + x.what_id}>{lead(x).full_name}</a> : <span className="muted">–</span>}</td>
@@ -70,6 +71,7 @@ export default function Activity() {
           <td className="l"><span className={x.due_date && x.due_date < today() && x.status !== "Completed" ? "bad" : ""}>{x.due_date ?? "–"}</span></td>
           <td className="l"><span className={"pill " + (x.status === "Completed" ? "green" : "grey")}>{x.status}</span></td>
           <td className="l">{when(x.closed_time)}</td></>}
-      </tr>)}</tbody></table>{!rows.length && !loading && <div className="empty">Nothing here.</div>}</div>
+      </tr>)}</tbody></table>{!rows.length && !loading && <div className="empty">Nothing here.</div>}
+      {rows.length > 1500 && <div className="sub" style={{ padding: 10 }}>Showing first 1,500 of {rows.length.toLocaleString()} — totals above include all. Use Export CSV for the full list.</div>}</div>
   </>);
 }

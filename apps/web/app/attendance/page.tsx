@@ -5,14 +5,14 @@ import Filters from "@/components/Filters";
 import { LiveBadge, useLive } from "@/components/Shell";
 import { useDash } from "@/components/useDash";
 import { supabase } from "@/lib/supabase";
-import { BRANCH_NAME, daysBetween, mins } from "@/lib/data";
+import { BRANCH_NAME, daysBetween, fetchAll, mins } from "@/lib/data";
 
 export default function Attendance() {
   const d = useDash({ period: "week" });
   const { tick } = useLive();
   const [att, setAtt] = useState<Record<string, any>>({});
-  useEffect(() => { supabase.from("attendance").select("email,day,status,first_in,last_out,total_hours,late_in,early_out").gte("day", d.range.from).lte("day", d.range.to)
-    .then(({ data }) => setAtt(Object.fromEntries((data ?? []).map((a: any) => [a.email + "|" + a.day, a])))); }, [d.range.from, d.range.to, tick]);
+  useEffect(() => { fetchAll<any>((x, y) => supabase.from("attendance").select("email,day,status,first_in,last_out,total_hours,late_in,early_out").gte("day", d.range.from).lte("day", d.range.to).order("day").order("email").range(x, y))
+    .then((data) => setAtt(Object.fromEntries(data.map((a: any) => [a.email + "|" + a.day, a])))).catch(() => {}); }, [d.range.from, d.range.to, tick]);
   const act = Object.fromEntries(d.days.map((x) => [x.staff_id + "|" + x.day, x.active_minutes]));
   const days = daysBetween(d.range.from, d.range.to).slice(-14);
   return (<>

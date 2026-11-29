@@ -5,7 +5,7 @@ import { Area, AreaChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, X
 import { LiveBadge, useLive } from "@/components/Shell";
 import Num from "@/components/Num";
 import { supabase } from "@/lib/supabase";
-import { CASE_PERIODS, CUR_SYMBOL, CaseRow, Staff, ZOHO, caseRange, downloadCsv, loadCases, loadStaff, money } from "@/lib/data";
+import { CASE_PERIODS, CUR_SYMBOL, CaseRow, Staff, ZOHO, caseRange, downloadCsv, fetchAll, loadCases, loadStaff, money } from "@/lib/data";
 
 export default function Revenue() {
   const { tick } = useLive();
@@ -15,9 +15,9 @@ export default function Revenue() {
   useEffect(() => { loadStaff().then(setStaff); }, []);
   useEffect(() => { loadCases(r.from, r.to).then(setRows).catch(() => {}); }, [p, tick]);
   useEffect(() => {
-    let q = supabase.from("deal_money").select("id,deal_name,counselor_owner_id,stage,booked,collected,retained_date,second_payment_conf,office_location").eq("cur", cur).gt("booked", 0).order("retained_date", { ascending: false }).limit(1000);
+    let q = supabase.from("deal_money").select("id,deal_name,counselor_owner_id,stage,booked,collected,retained_date,second_payment_conf,office_location").eq("cur", cur).gt("booked", 0).order("retained_date", { ascending: false }).order("id");
     if (r.from) q = q.gte("retained_date", r.from);
-    q.then(({ data }) => setPending((data ?? []).map((d: any) => ({ ...d, due: Number(d.booked) - Number(d.collected) })).filter((d: any) => d.due > 0 && !["Refusal", "Closed by Ourside"].includes(d.stage)).sort((a: any, b: any) => b.due - a.due).slice(0, 200)));
+    fetchAll<any>((a, b) => q.range(a, b)).then((data) => setPending(data.map((d: any) => ({ ...d, due: Number(d.booked) - Number(d.collected) })).filter((d: any) => d.due > 0 && !["Refusal", "Closed by Ourside"].includes(d.stage)).sort((a: any, b: any) => b.due - a.due).slice(0, 200)));
   }, [cur, p, tick]);
   const names = useMemo(() => Object.fromEntries(staff.map((s) => [s.id, s.full_name])), [staff]);
   const by = (d: string) => rows.filter((x) => x.dim === d);

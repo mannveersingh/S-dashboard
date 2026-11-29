@@ -49,6 +49,17 @@ export function daysBetween(from: string, to: string) {
 }
 
 // ---------- fetch
+/** Supabase returns max 1000 rows per request: page through everything so totals are never cut short. */
+export async function fetchAll<T>(page: (from: number, to: number) => PromiseLike<{ data: any; error: any }>): Promise<T[]> {
+  const out: T[] = [];
+  for (let i = 0; i < 100; i++) {
+    const { data, error } = await page(i * 1000, i * 1000 + 999);
+    if (error) throw error;
+    out.push(...((data ?? []) as T[]));
+    if (!data || data.length < 1000) break;
+  }
+  return out;
+}
 export async function loadStaff(): Promise<Staff[]> {
   const { data, error } = await supabase.from("staff").select("*").eq("status", "active").order("full_name");
   if (error) throw error; return data as Staff[];
@@ -58,13 +69,11 @@ export async function loadBranches(): Promise<Branch[]> {
   if (error) throw error; return data as Branch[];
 }
 export async function loadDays(from: string, to: string): Promise<Day[]> {
-  const { data, error } = await supabase.rpc("daily_stats", { p_from: from, p_to: to });
-  if (error) throw error; return (data ?? []) as Day[];
+  return fetchAll<Day>((a, b) => supabase.rpc("daily_stats", { p_from: from, p_to: to }).range(a, b));
 }
 export async function loadOpen(): Promise<Record<string, Open>> {
-  const { data, error } = await supabase.rpc("open_items");
-  if (error) throw error;
-  return Object.fromEntries(((data ?? []) as Open[]).map((o) => [o.staff_id, o]));
+  const data = await fetchAll<Open>((a, b) => supabase.rpc("open_items").range(a, b));
+  return Object.fromEntries(data.map((o) => [o.staff_id, o]));
 }
 
 // ---------- maths
@@ -100,17 +109,15 @@ export const TEAMS = ["Counselor", "Branch Manager", "Marketing", "Filing Head",
 export type AllTime = { staff_id: string; leads_owned: number; leads_created: number; owned_never_contacted: number; owned_contacted: number;
   open_tasks: number; overdue_tasks: number; calls_total: number; notes_total: number; deals_counselor: number; retained_total: number; last_activity: string | null };
 export async function loadAllTime(): Promise<Record<string, AllTime>> {
-  const { data, error } = await supabase.rpc("staff_totals");
-  if (error) throw error; return Object.fromEntries(((data ?? []) as AllTime[]).map((x) => [x.staff_id, x]));
+  const data = await fetchAll<AllTime>((a, b) => supabase.rpc("staff_totals").range(a, b));
+  return Object.fromEntries(data.map((x) => [x.staff_id, x]));
 }
 export type Mix = { dim: string; label: string; n: number };
 export async function loadMix(from: string, to: string, staff?: string): Promise<Mix[]> {
-  const { data, error } = await supabase.rpc("lead_breakdown", { p_from: from, p_to: to, p_staff: staff ?? null });
-  if (error) throw error; return (data ?? []) as Mix[];
+  return fetchAll<Mix>((a, b) => supabase.rpc("lead_breakdown", { p_from: from, p_to: to, p_staff: staff ?? null }).range(a, b));
 }
 export async function loadHourly(from: string, to: string): Promise<{ staff_id: string; hour: number; n: number }[]> {
-  const { data, error } = await supabase.rpc("hourly_activity", { p_from: from, p_to: to });
-  if (error) throw error; return (data ?? []) as any;
+  return fetchAll<any>((a, b) => supabase.rpc("hourly_activity", { p_from: from, p_to: to }).range(a, b));
 }
 export const ZOHO = "https://crm.zoho.in/crm/org60059564997/tab/";
 export const when = (s: string | null | undefined, tz = "Asia/Kolkata") =>
@@ -132,8 +139,8 @@ export const PALETTE = ["#c8102e", "#2563eb", "#7c3aed", "#059669", "#d97706", "
 // ---------- cases & money
 export type CaseRow = { dim: string; k1: string; k2: string | null; deals: number; booked: number | null; collected: number | null };
 export async function loadCases(from?: string, to?: string, staff?: string): Promise<CaseRow[]> {
-  const { data, error } = await supabase.rpc("case_summary", { p_from: from ?? null, p_to: to ?? null, p_staff: staff ?? null });
-  if (error) throw error; return ((data ?? []) as any[]).map((r) => ({ ...r, booked: Number(r.booked ?? 0), collected: Number(r.collected ?? 0) }));
+  const data = await fetchAll<any>((a, b) => supabase.rpc("case_summary", { p_from: from ?? null, p_to: to ?? null, p_staff: staff ?? null }).range(a, b));
+  return data.map((r) => ({ ...r, booked: Number(r.booked ?? 0), collected: Number(r.collected ?? 0) }));
 }
 export const CUR_SYMBOL: Record<string, string> = { "Indian Rupee": "₹", "CAD Dollar": "C$", "GBP Pounds": "£", "AUS Dollar": "A$", "US Dollar": "$", Unknown: "" };
 export const money = (n: number, cur = "Indian Rupee") => {
