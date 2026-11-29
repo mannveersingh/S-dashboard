@@ -58,12 +58,24 @@ MODULES = {
                          "parent_module": ((r.get("Parent_Id") or {}).get("module") or {}).get("api_name"),
                          "created_time": r.get("Created_Time")}),
     "Deals": ("deals", "Deal_Name, Owner, Counselor_Owner, Created_By, Modified_By, Stage, Amount, Date_Confirmation, "
-                       "Initial_Payment_Confirmation, Created_Time, Modified_Time",
+                       "Initial_Payment_Confirmation, Created_Time, Modified_Time, Visa_Type, Visa_Category, Location, Office_Location, "
+                       "Pipeline, Payment_Currency, Full_Payment3, Initial_Payment2, Second_Payment2, Second_Payment_Confermation, "
+                       "Other_Payment_Amount1, Other_Payment_Confirmation, Reason_For_Loss__s, Retained_Date, Retained, Payment_Mode, "
+                       "SP_2_Inst, SP_1_Inst_Confermation, SP_3_Inst, SP_2_Inst_Confermation, SP_4_Inst, SP_3_Inst_Confermation",
               lambda r: {"id": r["id"], "deal_name": r.get("Deal_Name"), "owner_id": _id(r.get("Owner")),
                          "counselor_owner_id": _id(r.get("Counselor_Owner")), "created_by_id": _id(r.get("Created_By")),
                          "modified_by_id": _id(r.get("Modified_By")), "stage": r.get("Stage"), "amount": r.get("Amount"),
                          "date_confirmation": r.get("Date_Confirmation"), "initial_payment": r.get("Initial_Payment_Confirmation"),
-                         "created_time": r.get("Created_Time"), "modified_time": r.get("Modified_Time")}),
+                         "created_time": r.get("Created_Time"), "modified_time": r.get("Modified_Time"),
+                         "visa_type": r.get("Visa_Type"), "visa_category": r.get("Visa_Category"), "visa_country": r.get("Location"),
+                         "office_location": r.get("Office_Location"), "pipeline": r.get("Pipeline"), "currency": r.get("Payment_Currency"),
+                         "full_payment": r.get("Full_Payment3"), "initial_amount": r.get("Initial_Payment2"),
+                         "second_amount": r.get("Second_Payment2"), "second_payment_conf": r.get("Second_Payment_Confermation"),
+                         "other_amount": r.get("Other_Payment_Amount1"), "other_payment_conf": r.get("Other_Payment_Confirmation"),
+                         "reason_for_loss": r.get("Reason_For_Loss__s"), "retained_date": r.get("Retained_Date"), "retained": r.get("Retained"),
+                         "payment_mode": r.get("Payment_Mode"), "sp2": r.get("SP_2_Inst"), "sp2_conf": r.get("SP_1_Inst_Confermation"),
+                         "sp3": r.get("SP_3_Inst"), "sp3_conf": r.get("SP_2_Inst_Confermation"),
+                         "sp4": r.get("SP_4_Inst"), "sp4_conf": r.get("SP_3_Inst_Confermation")}),
 }
 LABEL = {"Leads": "lead", "Calls": "call", "Tasks": "task", "Notes": "note", "Deals": "deal"}
 
