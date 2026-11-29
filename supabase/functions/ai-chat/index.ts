@@ -9,14 +9,17 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const BASE = Deno.env.get("AI_BASE_URL") ?? "https://generativelanguage.googleapis.com/v1beta/openai";
 const KEY = Deno.env.get("AI_API_KEY") ?? Deno.env.get("GEMINI_API_KEY") ?? "";
-const MODEL = Deno.env.get("AI_MODEL") ?? "gemini-3.8-flash";
+// Try models in order; free-tier models are sometimes "busy" (503/429), so fall back automatically.
+const MODELS = [...new Set([Deno.env.get("AI_MODEL"), "gemini-3.8-flash", "gemini-3.5-flash", "gemini-flash-latest",
+  "gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"].filter(Boolean) as string[])];
+let MODEL = MODELS[0];
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 
 const SCHEMA = `
 You are "Surrey AI", the analytics assistant inside the Surrey Immigration team dashboard. You talk to the bosses/admins.
 Answer like a sharp business analyst: direct, short, numbers first, simple English (Indian business context). Use markdown tables/bullets when useful.
 ALWAYS get facts with the run_sql tool before answering data questions. Never invent numbers. If data is missing, say so.
-You can run several queries. Postgres SQL, SELECT only, max 300 rows returned (aggregate in SQL!).
+You can run several queries. Postgres SQL, SELECT only, max 300 rows returned (aggregate in SQL!). Prefer ONE well-built query over many small ones.
 
 TODAY: {{today}} (India time). India staff work in Asia/Kolkata, Canada staff in America/Vancouver.
 Convert times: (ts at time zone 'Asia/Kolkata')::date for India days.
@@ -61,14 +64,27 @@ const TOOLS = [{ type: "function", function: { name: "run_sql", description: "Ru
   parameters: { type: "object", properties: { sql: { type: "string", description: "A single SELECT (or WITH ... SELECT) statement" }, why: { type: "string", description: "One short line: what this query checks" } }, required: ["sql"] } } }];
 
 async function llm(messages: any[], final = false) {
-  const body: any = { model: MODEL, messages, temperature: 0.2 };
-  body.tools = TOOLS; if (final) body.tool_choice = "none";
-  if (BASE.includes("googleapis")) body.reasoning_effort = "low";   // faster answers on Gemini
-  const r = await fetch(`${BASE}/chat/completions`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${KEY}` },
-    body: JSON.stringify(body), signal: AbortSignal.timeout(60_000) });
-  const j = await r.json();
-  if (!r.ok) throw new Error(j?.error?.message ?? JSON.stringify(j).slice(0, 300));
-  return j.choices?.[0]?.message;
+  let lastErr = "";
+  const order = [MODEL, ...MODELS.filter((m) => m !== MODEL)];
+  for (const model of order) {
+    const body: any = { model, messages, temperature: 0.2, tools: TOOLS };
+    if (final) body.tool_choice = "none";
+    if (BASE.includes("googleapis") && !model.includes("lite")) body.reasoning_effort = "low";
+    try {
+      const r = await fetch(`${BASE}/chat/completions`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${KEY}` },
+        body: JSON.stringify(body), signal: AbortSignal.timeout(25_000) });
+      const raw = await r.json();
+      const j = Array.isArray(raw) ? raw[0] : raw;
+      if (r.ok && j?.choices) { MODEL = model; return j.choices[0]?.message; }
+      lastErr = j?.error?.message ?? JSON.stringify(j).slice(0, 200);
+      if (![429, 500, 503, 404].includes(r.status) && !/demand|overload|unavailable|quota/i.test(lastErr)) throw new Error(lastErr);
+    } catch (e) {
+      lastErr = String((e as Error).message ?? e);
+      if (!/timed out|abort|demand|overload|unavailable|quota|fetch/i.test(lastErr)) throw e;
+    }
+    console.log(`model ${model} busy: ${lastErr.slice(0, 80)} -> trying next`);
+  }
+  throw new Error("All free AI models are busy right now. Please try again in a minute. (" + lastErr.slice(0, 120) + ")");
 }
 
 Deno.serve(async (req) => {
@@ -89,9 +105,9 @@ Deno.serve(async (req) => {
     const ctx = body.context ? `\nThe user is currently looking at: ${String(body.context).slice(0, 300)}` : "";
     const messages: any[] = [{ role: "system", content: SCHEMA.replace("{{today}}", today) + ctx }, ...history];
     const steps: any[] = []; const t0 = Date.now();
-    for (let i = 0; i < 6 && Date.now() - t0 < 75_000; i++) {
+    for (let i = 0; i < 6 && Date.now() - t0 < 90_000; i++) {
       const m = await llm(messages);
-      console.log(`round ${i} ${Date.now() - t0}ms tools=${(m?.tool_calls ?? []).length}`);
+      console.log(`round ${i} ${Date.now() - t0}ms model=${MODEL} tools=${(m?.tool_calls ?? []).length}`);
       if (!m) throw new Error("Empty answer from AI");
       const calls = m.tool_calls ?? [];
       if (!calls.length) return json({ answer: m.content ?? "", steps, model: MODEL });
@@ -108,6 +124,7 @@ Deno.serve(async (req) => {
     const last = await llm(messages, true);
     return json({ answer: last?.content ?? "I could not finish that analysis.", steps, model: MODEL });
   } catch (e) {
+    console.log("error", String(e));
     return json({ error: String((e as Error).message ?? e) }, 500);
   }
 });
