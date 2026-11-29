@@ -13,6 +13,6 @@ export default function Teams() {
     <div className="top"><div><h1>Teams & roles</h1><div className="sub">Counselors, branch managers, marketing, filing head, filing team, accounts, front desk</div></div><LiveBadge /></div>
     <Filters f={d.f} set={d.setF} hideTeam />
     {TEAMS.map((t) => { const people = d.shown.filter((s) => s.team === t); if (!people.length) return null;
-      return <div className="card" key={t} style={{ marginBottom: 14 }}><h2>{t} <span className="sub">({people.length})</span></h2><Board staff={people} totals={per} open={d.open} /></div>; })}
+      return <div className="card" key={t} style={{ marginBottom: 14 }}><h2>{t} <span className="sub">({people.length})</span></h2><Board staff={people} totals={per} open={d.open} allTime={d.allTime} /></div>; })}
   </>);
 }

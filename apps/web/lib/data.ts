@@ -95,3 +95,36 @@ export const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : nu
 export const mins = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${Math.round(m % 60)}m` : `${Math.round(m)}m`);
 export const BRANCH_NAME: Record<string, string> = { ludhiana: "Ludhiana", karnal: "Karnal", surrey: "Surrey (Canada)" };
 export const TEAMS = ["Counselor", "Branch Manager", "Marketing", "Filing Head", "Filing Team", "Accounts", "Front Desk", "Coordinator", "Leadership"];
+
+// ---------- all-time totals, mixes, heatmap
+export type AllTime = { staff_id: string; leads_owned: number; leads_created: number; owned_never_contacted: number; owned_contacted: number;
+  open_tasks: number; overdue_tasks: number; calls_total: number; notes_total: number; deals_counselor: number; retained_total: number; last_activity: string | null };
+export async function loadAllTime(): Promise<Record<string, AllTime>> {
+  const { data, error } = await supabase.rpc("staff_totals");
+  if (error) throw error; return Object.fromEntries(((data ?? []) as AllTime[]).map((x) => [x.staff_id, x]));
+}
+export type Mix = { dim: string; label: string; n: number };
+export async function loadMix(from: string, to: string, staff?: string): Promise<Mix[]> {
+  const { data, error } = await supabase.rpc("lead_breakdown", { p_from: from, p_to: to, p_staff: staff ?? null });
+  if (error) throw error; return (data ?? []) as Mix[];
+}
+export async function loadHourly(from: string, to: string): Promise<{ staff_id: string; hour: number; n: number }[]> {
+  const { data, error } = await supabase.rpc("hourly_activity", { p_from: from, p_to: to });
+  if (error) throw error; return (data ?? []) as any;
+}
+export const ZOHO = "https://crm.zoho.in/crm/org60059564997/tab/";
+export const when = (s: string | null | undefined, tz = "Asia/Kolkata") =>
+  s ? new Date(s).toLocaleString("en-IN", { timeZone: tz, day: "2-digit", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit" }) : "–";
+export const gap = (a: string | null, b: string | null) => {
+  if (!a || !b) return null; const h = (new Date(b).getTime() - new Date(a).getTime()) / 36e5;
+  return h < 1 ? `${Math.max(0, Math.round(h * 60))} min` : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} days`;
+};
+export function downloadCsv(name: string, rows: Record<string, any>[]) {
+  if (!rows.length) return;
+  const cols = Object.keys(rows[0]);
+  const esc = (v: any) => { const s = v === null || v === undefined ? "" : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const csv = [cols.join(","), ...rows.map((r) => cols.map((c) => esc(r[c])).join(","))].join("\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" }));
+  a.download = name + ".csv"; a.click();
+}
+export const PALETTE = ["#C8102E", "#14171c", "#1d4ed8", "#15803d", "#b45309", "#7c3aed", "#0891b2", "#be185d", "#4d7c0f", "#64748b"];

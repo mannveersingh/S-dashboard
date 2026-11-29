@@ -9,8 +9,9 @@ const LiveCtx = createContext<Live>({ tick: 0, lastSync: null, connected: false 
 export const useLive = () => useContext(LiveCtx);
 
 const NAV = [
-  ["/", "Overview"], ["/leaderboard", "Leaderboard"], ["/branches", "Branches"], ["/teams", "Teams & roles"],
-  ["/attendance", "Attendance"], ["/emails", "Emails sent"], ["/sync", "Sync status"],
+  ["/", "📊 Overview"], ["/leaderboard", "🏆 Leaderboard"], ["/leads", "👤 Leads"], ["/activity", "📞 Calls & tasks"],
+  ["/compare", "⚖️ Compare"], ["/branches", "🏢 Branches"], ["/teams", "👥 Teams & roles"],
+  ["/attendance", "🕘 Attendance"], ["/emails", "✉️ Emails sent"], ["/sync", "🔄 Sync status"],
 ];
 
 export default function Shell({ children }: { children: React.ReactNode }) {

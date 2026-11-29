@@ -12,7 +12,7 @@ export default function Leaderboard() {
   return (<>
     <div className="top"><div><h1>Leaderboard</h1><div className="sub">Click any column to sort · click a name for full detail</div></div><LiveBadge /></div>
     <Filters f={d.f} set={d.setF} />
-    <div className="card" style={{ marginBottom: 14 }}><Board staff={d.shown} totals={per} open={d.open} /></div>
+    <div className="card" style={{ marginBottom: 14 }}><Board staff={d.shown} totals={per} open={d.open} allTime={d.allTime} /></div>
     <div className="card"><h2>How the score works</h2>
       <div className="grid c3">{SCORE_RULES.map(([a, b]) => <div key={a}><b>{b}</b> <span className="muted">{a}</span></div>)}</div>
       <p className="sub">“Active in CRM” = time between actions in Zoho (leads, calls, notes, tasks, deals), joining actions less than 15 minutes apart. It shows real CRM work, not login time.</p>
