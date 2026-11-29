@@ -27,7 +27,9 @@ export default function AiChat({ context, big }: { context?: string; big?: boole
     const t = text.trim(); if (!t || busy) return;
     const next = [...msgs, { role: "user" as const, content: t }]; setMsgs(next); setQ(""); setBusy(true);
     try {
-      const { data, error } = await supabase.functions.invoke("ai-chat", { body: { messages: next.map(({ role, content }) => ({ role, content })), context } });
+      const call = supabase.functions.invoke("ai-chat", { body: { messages: next.map(({ role, content }) => ({ role, content })), context } });
+      const timeout = new Promise<any>((res) => setTimeout(() => res({ data: { error: "The AI took too long. Please ask again (shorter questions answer faster)." } }), 140_000));
+      const { data, error } = await Promise.race([call, timeout]);
       let ans = data?.answer, err = data?.error;
       if (error) { try { const j = await (error as any).context?.json(); err = j?.error ?? error.message; } catch { err = error.message; } }
       setMsgs([...next, { role: "assistant", content: err ? `⚠️ ${err}` : (ans || "…"), steps: data?.steps }]);

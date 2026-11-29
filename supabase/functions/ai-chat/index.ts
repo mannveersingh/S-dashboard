@@ -60,9 +60,12 @@ Always show names (join staff), not ids. Keep answers under ~250 words unless as
 const TOOLS = [{ type: "function", function: { name: "run_sql", description: "Run one read-only Postgres SELECT on the Surrey dashboard database. Returns JSON rows (max 300).",
   parameters: { type: "object", properties: { sql: { type: "string", description: "A single SELECT (or WITH ... SELECT) statement" }, why: { type: "string", description: "One short line: what this query checks" } }, required: ["sql"] } } }];
 
-async function llm(messages: any[]) {
+async function llm(messages: any[], final = false) {
+  const body: any = { model: MODEL, messages, temperature: 0.2 };
+  body.tools = TOOLS; if (final) body.tool_choice = "none";
+  if (BASE.includes("googleapis")) body.reasoning_effort = "low";   // faster answers on Gemini
   const r = await fetch(`${BASE}/chat/completions`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${KEY}` },
-    body: JSON.stringify({ model: MODEL, messages, tools: TOOLS, temperature: 0.2 }) });
+    body: JSON.stringify(body), signal: AbortSignal.timeout(60_000) });
   const j = await r.json();
   if (!r.ok) throw new Error(j?.error?.message ?? JSON.stringify(j).slice(0, 300));
   return j.choices?.[0]?.message;
@@ -85,9 +88,10 @@ Deno.serve(async (req) => {
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
     const ctx = body.context ? `\nThe user is currently looking at: ${String(body.context).slice(0, 300)}` : "";
     const messages: any[] = [{ role: "system", content: SCHEMA.replace("{{today}}", today) + ctx }, ...history];
-    const steps: any[] = [];
-    for (let i = 0; i < 7; i++) {
+    const steps: any[] = []; const t0 = Date.now();
+    for (let i = 0; i < 6 && Date.now() - t0 < 75_000; i++) {
       const m = await llm(messages);
+      console.log(`round ${i} ${Date.now() - t0}ms tools=${(m?.tool_calls ?? []).length}`);
       if (!m) throw new Error("Empty answer from AI");
       const calls = m.tool_calls ?? [];
       if (!calls.length) return json({ answer: m.content ?? "", steps, model: MODEL });
@@ -101,7 +105,7 @@ Deno.serve(async (req) => {
       }
     }
     messages.push({ role: "user", content: "Answer now with what you have." });
-    const last = await llm(messages);
+    const last = await llm(messages, true);
     return json({ answer: last?.content ?? "I could not finish that analysis.", steps, model: MODEL });
   } catch (e) {
     return json({ error: String((e as Error).message ?? e) }, 500);
