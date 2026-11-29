@@ -84,11 +84,11 @@ function User() {
       <div className="stat-row">
         <div><span className="l">Leads assigned (all time)</span><b><Num v={a?.leads_owned ?? 0} /></b></div>
         <div><span className="l">Leads created (all time)</span><b><Num v={a?.leads_created ?? 0} /></b></div>
-        <div><span className="l">Never contacted</span><b style={{ color: "#ffb4b4" }}><Num v={a?.owned_never_contacted ?? 0} /></b></div>
+        <div><span className="l">Never contacted</span><b style={{ color: "var(--red)" }}><Num v={a?.owned_never_contacted ?? 0} /></b></div>
         <div><span className="l">Calls (all time)</span><b><Num v={a?.calls_total ?? 0} /></b></div>
         <div><span className="l">Notes (all time)</span><b><Num v={a?.notes_total ?? 0} /></b></div>
         <div><span className="l">Retained (all time)</span><b><Num v={a?.retained_total ?? 0} /></b></div>
-        <div><span className="l">Open / overdue tasks</span><b>{a?.open_tasks ?? 0} / <span style={{ color: "#ffb4b4" }}>{a?.overdue_tasks ?? 0}</span></b></div>
+        <div><span className="l">Open / overdue tasks</span><b>{a?.open_tasks ?? 0} / <span style={{ color: "var(--red)" }}>{a?.overdue_tasks ?? 0}</span></b></div>
       </div>
     </div>
     <Filters f={d.f} set={d.setF} hideTeam />
@@ -104,7 +104,7 @@ function User() {
       <div className="card"><h2>Day by day</h2>
         <ResponsiveContainer width="100%" height={240}><BarChart data={chart}><CartesianGrid stroke="#eee" vertical={false} />
           <XAxis dataKey="day" fontSize={11} /><YAxis fontSize={11} width={30} /><Tooltip /><Legend />
-          <Bar dataKey="Assigned" fill="#22d3ee" /><Bar dataKey="Created" fill="#a78bfa" /><Bar dataKey="Calls" fill="#ff2e4d" /><Bar dataKey="Tasks" fill="#34d399" /><Bar dataKey="Notes" fill="#64748b" />
+          <Bar dataKey="Assigned" fill="#2563eb" /><Bar dataKey="Created" fill="#7c3aed" /><Bar dataKey="Calls" fill="#c8102e" /><Bar dataKey="Tasks" fill="#059669" /><Bar dataKey="Notes" fill="#64748b" />
         </BarChart></ResponsiveContainer></div>
       <div className="card"><h2>Their leads in this period</h2>
         <Donut data={mix.filter((m) => m.dim === "contact")} colors={CONTACT_COLORS} height={170} />

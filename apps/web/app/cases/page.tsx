@@ -50,7 +50,7 @@ export default function Cases() {
       <div className="card"><h2>Case pipeline by stage</h2>
         {stages.map((s, i) => <div key={s.k1} className="funnel-row"><span>{s.k1 === "Appoved" ? "Approved" : s.k1}</span>
           <div className="bar" style={{ height: 12 }}><motion.i initial={{ width: 0 }} animate={{ width: `${(s.deals / maxStage) * 100}%` }} transition={{ duration: 1, delay: i * 0.04, ease: [0.16, 1, 0.3, 1] }}
-            style={{ animation: "none", background: s.k1 === "Refusal" ? "linear-gradient(90deg,#ff2e4d,#ff6b81)" : s.k1 === "Appoved" ? "linear-gradient(90deg,#34d399,#22d3ee)" : s.k1 === "Hold" ? "linear-gradient(90deg,#fbbf24,#fb923c)" : undefined }} /></div>
+            style={{ animation: "none", background: s.k1 === "Refusal" ? "linear-gradient(90deg,#c8102e,#e11d48)" : s.k1 === "Appoved" ? "linear-gradient(90deg,#059669,#2563eb)" : s.k1 === "Hold" ? "linear-gradient(90deg,#d97706,#ea580c)" : undefined }} /></div>
           <b style={{ textAlign: "right" }}>{s.deals}</b></div>)}</div>
       <div className="card"><h2>Outcomes</h2><Donut data={by("outcome").map((x) => ({ label: x.k1, n: x.deals }))} colors={OUTCOME_COLORS} height={190} />
         <h2 style={{ marginTop: 18 }}>Why cases are on hold</h2><Donut data={by("hold_reason").map((x) => ({ label: x.k1.length > 60 ? x.k1.slice(0, 58) + "…" : x.k1, n: x.deals }))} height={170} /></div>

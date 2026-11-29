@@ -40,7 +40,7 @@ export default function AiChat({ context, big }: { context?: string; big?: boole
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
       <div className="chat">
         {!msgs.length && <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} style={{ textAlign: "center", padding: big ? "30px 10px" : "10px 4px" }}>
-          <div style={{ fontSize: big ? 46 : 34 }}>✦</div>
+          <div style={{ width: big ? 52 : 42, height: big ? 52 : 42, margin: "0 auto", borderRadius: 14, background: "#fdf1f3", color: "#c8102e", display: "grid", placeItems: "center", fontSize: big ? 24 : 20 }}>✦</div>
           <h2 style={{ fontSize: big ? 22 : 17, marginTop: 6 }}>Ask Surrey AI anything</h2>
           <p className="sub" style={{ marginBottom: 16 }}>It reads your live CRM data — leads, calls, tasks, cases, money, attendance — and answers in seconds.</p>
           <div className="chips" style={{ justifyContent: "center" }}>{SUGGEST.slice(0, big ? 8 : 5).map((s) => <span key={s} className="chip" onClick={() => ask(s)}>{s}</span>)}</div>

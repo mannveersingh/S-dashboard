@@ -5,6 +5,9 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { supabase } from "@/lib/supabase";
 import AiChat from "./AiChat";
+import { LayoutDashboard, Sparkles, Trophy, Users, PhoneCall, Scale, Wallet, GitCompare, Building2, UsersRound, Clock3, Mail, RefreshCw, Search } from "lucide-react";
+const ICONS: Record<string, any> = { "/": LayoutDashboard, "/ai": Sparkles, "/leaderboard": Trophy, "/leads": Users, "/activity": PhoneCall, "/cases": Scale,
+  "/revenue": Wallet, "/compare": GitCompare, "/branches": Building2, "/teams": UsersRound, "/attendance": Clock3, "/emails": Mail, "/sync": RefreshCw };
 
 type Live = { tick: number; lastSync: string | null; connected: boolean };
 const LiveCtx = createContext<Live>({ tick: 0, lastSync: null, connected: false });
@@ -74,19 +77,19 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     <LiveCtx.Provider value={live}>
       <div className="shell">
         <nav className="side">
-          <div className="brand"><img src="/logo.png" alt="" /><div><b>SURREY</b><span>Command center</span></div></div>
-          <div className="kbd" onClick={() => setPal(true)}><span>🔎 Search…</span><span>Ctrl K</span></div>
-          {NAV.map(([h, i, l]) => <Link key={h} href={h} className={path === h ? "on" : ""}>
+          <div className="brand"><img src="/logo.png" alt="" /><div><b>Surrey Immigration</b><span>Team performance</span></div></div>
+          <div className="kbd" onClick={() => setPal(true)}><span style={{ display: "flex", gap: 7, alignItems: "center" }}><Search size={14} /> Search…</span><span>Ctrl K</span></div>
+          {NAV.map(([h, , l]) => { const I = ICONS[h]; return <Link key={h} href={h} className={path === h ? "on" : ""}>
             {path === h && <motion.span layoutId="nav" className="nav-bg" transition={{ type: "spring", stiffness: 380, damping: 32 }} />}
-            <span style={{ width: 20, textAlign: "center" }}>{i}</span>{l}</Link>)}
+            {I && <I size={17} strokeWidth={path === h ? 2.2 : 1.8} />}{l}</Link>; })}
           <div className="foot">{email}<br /><a href="#" style={{ padding: 0, display: "inline" }} onClick={(e) => { e.preventDefault(); supabase.auth.signOut(); }}>Sign out</a></div>
         </nav>
         <main className="main">{children}</main>
       </div>
-      {path !== "/ai" && <motion.button className="ai-orb" onClick={() => setAi(!ai)} whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.92 }} title="Ask Surrey AI (Ctrl J)"><span>✦</span></motion.button>}
+      {path !== "/ai" && <motion.button className="ai-orb" onClick={() => setAi(!ai)} whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.92 }} title="Ask Surrey AI (Ctrl J)"><span><Sparkles size={13} /></span></motion.button>}
       <AnimatePresence>{ai && path !== "/ai" && <motion.div className="ai-panel" initial={{ opacity: 0, y: 30, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 30, scale: 0.95 }} transition={{ type: "spring", stiffness: 300, damping: 28 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "14px 16px", borderBottom: "1px solid var(--line)" }}>
-          <b style={{ fontFamily: "Space Grotesk" }}>✦ Surrey AI</b><span><Link href="/ai" className="sub" onClick={() => setAi(false)}>Full screen ↗</Link> <button className="btn ghost" onClick={() => setAi(false)}>✕</button></span></div>
+          <b style={{ display: "flex", gap: 8, alignItems: "center" }}><Sparkles size={16} color="#c8102e" /> Surrey AI</b><span><Link href="/ai" className="sub" onClick={() => setAi(false)}>Full screen ↗</Link> <button className="btn ghost" onClick={() => setAi(false)}>✕</button></span></div>
         <AiChat context={`page ${path}`} /></motion.div>}</AnimatePresence>
       <AnimatePresence>{pal && <Palette onClose={() => setPal(false)} go={(h) => { setPal(false); router.push(h); }} />}</AnimatePresence>
     </LiveCtx.Provider>
@@ -117,6 +120,6 @@ function Palette({ onClose, go }: { onClose: () => void; go: (h: string) => void
 export function LiveBadge() {
   const { connected, lastSync } = useLive();
   const ago = lastSync ? Math.round((Date.now() - new Date(lastSync).getTime()) / 60000) : null;
-  return <span className="live"><i className={"dot" + (connected ? "" : " off")} />{connected ? "LIVE" : "Connecting"}
+  return <span className="live"><i className={"dot" + (connected ? "" : " off")} />{connected ? "Live" : "Connecting"}
     {ago !== null && <span className="muted">· synced {ago < 1 ? "just now" : `${ago} min ago`}</span>}</span>;
 }

@@ -18,7 +18,7 @@ export function Donut({ data, height = 200, colors }: { data: { label: string; n
           </Pie><Tooltip formatter={(v: any) => [`${v} (${Math.round((v / total) * 100)}%)`, ""]} />
         </PieChart></ResponsiveContainer>
         <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", pointerEvents: "none" }}>
-          <div style={{ textAlign: "center" }}><b style={{ fontSize: 22, fontFamily: "Space Grotesk" }}><Num v={total} /></b><div className="sub">leads</div></div></div>
+          <div style={{ textAlign: "center" }}><b style={{ fontSize: 22, letterSpacing: "-.02em" }}><Num v={total} /></b><div className="sub">leads</div></div></div>
       </div>
       <div style={{ display: "grid", gap: 5 }}>{shown.map((d, i) => (
         <div key={d.label} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
@@ -39,9 +39,9 @@ export function Heatmap({ rows, hours = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 1
       <tbody>{rows.map((r) => { const tot = Object.values(r.cells).reduce((a, b) => a + b, 0); return (
         <tr key={r.name}><td className="l">{r.href ? <a href={r.href}>{r.name}</a> : r.name}</td>
           {hours.map((h) => { const v = r.cells[h] ?? 0; return <td key={h} title={`${v} actions`} style={{ padding: 2 }}>
-            <div style={{ height: 22, borderRadius: 4, background: v ? `linear-gradient(135deg, rgba(255,46,77,${0.15 + 0.85 * (v / max)}), rgba(167,139,250,${0.1 + 0.6 * (v / max)}))` : "rgba(255,255,255,.03)",
-              boxShadow: v / max > 0.6 ? "0 0 12px rgba(255,46,77,.55)" : "none", color: v / max > 0.4 ? "#fff" : "#a9b1c4", transition: "all .4s", fontSize: 11, display: "grid", placeItems: "center" }}>{v || ""}</div></td>; })}
+            <div style={{ height: 24, borderRadius: 5, background: v ? `rgba(200,16,46,${0.07 + 0.83 * (v / max)})` : "#f3f5f9",
+              color: v / max > 0.45 ? "#fff" : "#475569", fontSize: 11, fontWeight: 600, display: "grid", placeItems: "center", transition: "all .4s" }}>{v || ""}</div></td>; })}
           <td><b>{tot}</b></td></tr>); })}</tbody>
     </table></div>);
 }
-export const CONTACT_COLORS = { "Within 24h": "#34d399", "After 24h": "#fbbf24", "Never contacted": "#ff2e4d" };
+export const CONTACT_COLORS = { "Within 24h": "#059669", "After 24h": "#d97706", "Never contacted": "#c8102e" };

@@ -127,7 +127,7 @@ export function downloadCsv(name: string, rows: Record<string, any>[]) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" }));
   a.download = name + ".csv"; a.click();
 }
-export const PALETTE = ["#ff2e4d", "#22d3ee", "#a78bfa", "#34d399", "#fbbf24", "#60a5fa", "#f472b6", "#fb923c", "#a3e635", "#94a3b8"];
+export const PALETTE = ["#c8102e", "#2563eb", "#7c3aed", "#059669", "#d97706", "#0891b2", "#db2777", "#ea580c", "#65a30d", "#64748b"];
 
 // ---------- cases & money
 export type CaseRow = { dim: string; k1: string; k2: string | null; deals: number; booked: number | null; collected: number | null };
@@ -141,7 +141,7 @@ export const money = (n: number, cur = "Indian Rupee") => {
   if (cur === "Indian Rupee") { if (Math.abs(n) >= 1e7) return `${s}${(n / 1e7).toFixed(2)} Cr`; if (Math.abs(n) >= 1e5) return `${s}${(n / 1e5).toFixed(2)} L`; }
   return `${s}${Math.round(n).toLocaleString("en-IN")}`;
 };
-export const OUTCOME_COLORS: Record<string, string> = { Approved: "#34d399", Refused: "#ff2e4d", "On hold": "#fbbf24", Closed: "#64748b", "In progress": "#22d3ee" };
+export const OUTCOME_COLORS: Record<string, string> = { Approved: "#059669", Refused: "#c8102e", "On hold": "#d97706", Closed: "#64748b", "In progress": "#2563eb" };
 export const STAGE_ORDER = ["Signed Agreement", "Document Request", "Document Received", "File Ready to lodge", "File Submitted.", "Biometric Appointment Done",
   "Biometric letter received", "Submission Letter Received", "Caseworker Assigned", "Application in process", "Second Payment Request", "Second Payment Received",
   "Appoved", "Refusal", "Hold", "Closed by Ourside"];

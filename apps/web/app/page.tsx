@@ -66,7 +66,7 @@ export default function Overview() {
       <div className="stat-row">
         <div><span className="l">All-time leads assigned</span><b><Num v={at.owned} /></b></div>
         <div><span className="l">All-time leads created</span><b><Num v={at.created} /></b></div>
-        <div><span className="l">Never contacted (all time)</span><b style={{ color: "#ffb4b4" }}><Num v={at.never} /></b></div>
+        <div><span className="l">Never contacted (all time)</span><b style={{ color: "var(--red)" }}><Num v={at.never} /></b></div>
         <div><span className="l">Open tasks now</span><b><Num v={at.open} /></b></div>
         <div><span className="l">People shown</span><b><Num v={d.shown.length} /></b></div>
       </div>
@@ -83,22 +83,22 @@ export default function Overview() {
       <Link href="/revenue"><div className="card kpi"><div className="l">💰 Collected (INR, period)</div><div className="v good"><Num v={inr?.collected ?? 0} fmt={(n) => money(n)} /></div><div className="h">of {money(inr?.booked ?? 0)} booked · other currencies on Revenue</div></div></Link>
       <Link href="/cases"><div className="card kpi"><div className="l">✔ Approved / ✖ Refused</div><div className="v"><Num v={oc.Approved ?? 0} /> <span className="muted">/</span> <span className="bad"><Num v={oc.Refused ?? 0} /></span></div><div className="h">refusal rate {refRate ?? "–"}%</div></div></Link>
       <Link href="/cases"><div className="card kpi"><div className="l">⏸ Cases on hold</div><div className="v" style={{ color: "var(--amber)" }}><Num v={oc["On hold"] ?? 0} /></div><div className="h">{oc["In progress"] ?? 0} in progress</div></div></Link>
-      <Link href="/ai"><div className="card kpi" style={{ borderColor: "rgba(34,211,238,.35)" }}><div className="l">✦ Ask Surrey AI</div><div className="v" style={{ fontSize: 17, lineHeight: 1.3 }}>“Who needs help this week?”</div><div className="h">Ctrl + J anywhere</div></div></Link>
+      <Link href="/ai"><div className="card kpi" style={{ background: "linear-gradient(135deg,#fff,#fdf1f3)" }}><div className="l">✦ Ask Surrey AI</div><div className="v" style={{ fontSize: 17, lineHeight: 1.3 }}>“Who needs help this week?”</div><div className="h">Ctrl + J anywhere</div></div></Link>
     </div>
     <div className="grid c2" style={{ marginBottom: 14 }}>
       <div className="card"><h2>Daily trend {single && <span className="sub">(last 30 days)</span>}</h2>
         <ResponsiveContainer width="100%" height={260}><AreaChart data={trendRows}>
-          <defs>{[["a", "#22d3ee"], ["c", "#ff2e4d"], ["g", "#34d399"]].map(([k, c]) =>
+          <defs>{[["a", "#2563eb"], ["c", "#c8102e"], ["g", "#059669"]].map(([k, c]) =>
             <linearGradient key={k} id={k} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={c} stopOpacity={0.25} /><stop offset="100%" stopColor={c} stopOpacity={0} /></linearGradient>)}</defs>
           <CartesianGrid stroke="#eee" vertical={false} /><XAxis dataKey="day" fontSize={11} /><YAxis fontSize={11} width={34} /><Tooltip /><Legend />
-          <Area dataKey="Assigned" stroke="#22d3ee" fill="url(#a)" strokeWidth={2} /><Area dataKey="≤24h" stroke="#34d399" fill="url(#g)" strokeWidth={2} />
-          <Area dataKey="Calls" stroke="#ff2e4d" fill="url(#c)" strokeWidth={2} /><Area dataKey="Created" stroke="#a78bfa" fill="none" strokeDasharray="4 3" strokeWidth={2} />
+          <Area dataKey="Assigned" stroke="#2563eb" fill="url(#a)" strokeWidth={2} /><Area dataKey="≤24h" stroke="#059669" fill="url(#g)" strokeWidth={2} />
+          <Area dataKey="Calls" stroke="#c8102e" fill="url(#c)" strokeWidth={2} /><Area dataKey="Created" stroke="#7c3aed" fill="none" strokeDasharray="4 3" strokeWidth={2} />
         </AreaChart></ResponsiveContainer></div>
       <div className="card"><h2>By branch</h2>
         <ResponsiveContainer width="100%" height={260}><BarChart data={byBranch}>
           <CartesianGrid stroke="#eee" vertical={false} /><XAxis dataKey="name" fontSize={11} /><YAxis fontSize={11} width={34} /><Tooltip /><Legend />
-          <Bar dataKey="Assigned" fill="#22d3ee" radius={[4, 4, 0, 0]} /><Bar dataKey="Created" fill="#a78bfa" radius={[4, 4, 0, 0]} />
-          <Bar dataKey="Calls" fill="#ff2e4d" radius={[4, 4, 0, 0]} /><Bar dataKey="Retained" fill="#34d399" radius={[4, 4, 0, 0]} />
+          <Bar dataKey="Assigned" fill="#2563eb" radius={[4, 4, 0, 0]} /><Bar dataKey="Created" fill="#7c3aed" radius={[4, 4, 0, 0]} />
+          <Bar dataKey="Calls" fill="#c8102e" radius={[4, 4, 0, 0]} /><Bar dataKey="Retained" fill="#059669" radius={[4, 4, 0, 0]} />
         </BarChart></ResponsiveContainer></div>
     </div>
     <div className="grid c3" style={{ marginBottom: 14 }}>

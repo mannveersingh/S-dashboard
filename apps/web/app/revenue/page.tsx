@@ -47,10 +47,10 @@ export default function Revenue() {
     <div className="grid c2" style={{ marginBottom: 14 }}>
       <div className="card"><h2>Booked vs collected by month</h2>
         <ResponsiveContainer width="100%" height={280}><AreaChart data={months}>
-          <defs><linearGradient id="rb" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#a78bfa" stopOpacity={0.45} /><stop offset="100%" stopColor="#a78bfa" stopOpacity={0} /></linearGradient>
-            <linearGradient id="rc" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#34d399" stopOpacity={0.45} /><stop offset="100%" stopColor="#34d399" stopOpacity={0} /></linearGradient></defs>
+          <defs><linearGradient id="rb" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#7c3aed" stopOpacity={0.45} /><stop offset="100%" stopColor="#7c3aed" stopOpacity={0} /></linearGradient>
+            <linearGradient id="rc" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#059669" stopOpacity={0.45} /><stop offset="100%" stopColor="#059669" stopOpacity={0} /></linearGradient></defs>
           <CartesianGrid vertical={false} /><XAxis dataKey="month" fontSize={11} /><YAxis fontSize={11} width={70} tickFormatter={(v) => fmt(v)} /><Tooltip formatter={(v: any) => fmt(Number(v))} /><Legend />
-          <Area dataKey="Booked" stroke="#a78bfa" fill="url(#rb)" strokeWidth={2} animationDuration={1400} /><Area dataKey="Collected" stroke="#34d399" fill="url(#rc)" strokeWidth={2} animationDuration={1400} />
+          <Area dataKey="Booked" stroke="#7c3aed" fill="url(#rb)" strokeWidth={2} animationDuration={1400} /><Area dataKey="Collected" stroke="#059669" fill="url(#rc)" strokeWidth={2} animationDuration={1400} />
         </AreaChart></ResponsiveContainer></div>
       <div className="card"><h2>All currencies</h2>
         {currencies.map((x) => <div key={x.k1} style={{ padding: "10px 0", borderBottom: "1px solid var(--line)" }}>
