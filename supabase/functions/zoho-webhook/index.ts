@@ -1,7 +1,8 @@
 // Zoho CRM workflow webhook -> Supabase (instant sync).
 // Zoho calls: POST https://<project>.supabase.co/functions/v1/zoho-webhook?key=<WEBHOOK_SECRET>&module=Leads&id=<record id>
 // The function re-reads that one record from Zoho (READ-ONLY) and saves it.
-// Secrets (Supabase -> Edge Functions -> Secrets): WEBHOOK_SECRET, ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET, ZOHO_REFRESH_TOKEN
+// Secrets (Supabase -> Edge Functions -> Secrets): WEBHOOK_SECRET, ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET
+// (refresh token is read from table app_secrets, saved there by the first Zoho sync)
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -34,8 +35,11 @@ const MAP: Record<string, [string, (r: any) => any]> = {
 let token = "", tokenExp = 0;
 async function zohoToken() {
   if (token && Date.now() < tokenExp - 60_000) return token;
+  const refresh = Deno.env.get("ZOHO_REFRESH_TOKEN") ||
+    (await sb.from("app_secrets").select("value").eq("name", "zoho_refresh_token").maybeSingle()).data?.value;
+  if (!refresh) throw new Error("Zoho not connected yet (run the Zoho sync once)");
   const u = new URL("https://accounts.zoho.in/oauth/v2/token");
-  u.search = new URLSearchParams({ refresh_token: Deno.env.get("ZOHO_REFRESH_TOKEN")!, client_id: Deno.env.get("ZOHO_CLIENT_ID")!,
+  u.search = new URLSearchParams({ refresh_token: refresh, client_id: Deno.env.get("ZOHO_CLIENT_ID")!,
     client_secret: Deno.env.get("ZOHO_CLIENT_SECRET")!, grant_type: "refresh_token" }).toString();
   const j = await (await fetch(u, { method: "POST" })).json();
   if (!j.access_token) throw new Error("Zoho auth failed");

@@ -33,3 +33,8 @@ revoke execute on function daily_stats(date,date) from public, anon;
 revoke execute on function open_items() from public, anon;
 revoke execute on function user_timeline(text,date) from public, anon;
 grant execute on function daily_stats(date,date), open_items(), user_timeline(text,date) to authenticated;
+
+-- 0005 app_secrets: server-only store for the Zoho refresh token (no RLS policies = service role only)
+create table if not exists app_secrets (name text primary key, value text not null, updated_at timestamptz default now());
+alter table app_secrets enable row level security;
+revoke all on app_secrets from anon, authenticated;

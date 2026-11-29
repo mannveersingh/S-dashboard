@@ -18,11 +18,41 @@ class Zoho:
         self._tok, self._exp = None, 0
 
     # ---------------- auth
+    # ---------------- refresh token: env secret, else saved in Supabase, else swap ZOHO_GRANT_CODE once
+    def _sb(self, method, params=None, body=None):
+        url, key = os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+        if not (url and key):
+            return None
+        h = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json",
+             "Prefer": "resolution=merge-duplicates,return=minimal"}
+        r = requests.request(method, url.rstrip("/") + "/rest/v1/app_secrets", headers=h, params=params, json=body, timeout=30)
+        r.raise_for_status()
+        return r.json() if method == "GET" else None
+
+    def refresh_token(self):
+        if os.environ.get("ZOHO_REFRESH_TOKEN"):
+            return os.environ["ZOHO_REFRESH_TOKEN"]
+        rows = self._sb("GET", {"select": "value", "name": "eq.zoho_refresh_token"}) or []
+        if rows:
+            return rows[0]["value"]
+        code = os.environ.get("ZOHO_GRANT_CODE")
+        if not code:
+            raise RuntimeError("No Zoho refresh token: add ZOHO_GRANT_CODE (Self Client code) or ZOHO_REFRESH_TOKEN")
+        r = requests.post(f'{self.c["accounts_url"]}/oauth/v2/token', params={
+            "code": code, "client_id": os.environ["ZOHO_CLIENT_ID"], "client_secret": os.environ["ZOHO_CLIENT_SECRET"],
+            "grant_type": "authorization_code"}, timeout=30)
+        j = r.json()
+        if "refresh_token" not in j:
+            raise RuntimeError(f"Zoho code swap failed (code expired? make a new one): {j.get('error', j)}")
+        self._sb("POST", {"on_conflict": "name"}, [{"name": "zoho_refresh_token", "value": j["refresh_token"]}])
+        print("Zoho connected: refresh token saved in the database (app_secrets).")
+        return j["refresh_token"]
+
     def token(self):
         if self._tok and time.time() < self._exp - 60:
             return self._tok
         r = requests.post(f'{self.c["accounts_url"]}/oauth/v2/token', params={
-            "refresh_token": os.environ["ZOHO_REFRESH_TOKEN"],
+            "refresh_token": self.refresh_token(),
             "client_id": os.environ["ZOHO_CLIENT_ID"],
             "client_secret": os.environ["ZOHO_CLIENT_SECRET"],
             "grant_type": "refresh_token"}, timeout=30)

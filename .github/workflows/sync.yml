@@ -22,6 +22,7 @@ jobs:
       ZOHO_CLIENT_ID: ${{ secrets.ZOHO_CLIENT_ID }}
       ZOHO_CLIENT_SECRET: ${{ secrets.ZOHO_CLIENT_SECRET }}
       ZOHO_REFRESH_TOKEN: ${{ secrets.ZOHO_REFRESH_TOKEN }}
+      ZOHO_GRANT_CODE: ${{ secrets.ZOHO_GRANT_CODE }}
       SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://pjwuyoyaniobllmtulbh.supabase.co' }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       SYNC_SOURCE: ${{ github.event_name == 'schedule' && 'github-15min' || 'manual' }}

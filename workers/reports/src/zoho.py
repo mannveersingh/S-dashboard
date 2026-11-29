@@ -8,16 +8,51 @@ Scopes needed on the Self Client:
 import os, time, json, requests
 
 class Zoho:
-    def __init__(self, cfg):
-        self.c = cfg["zoho"]
+    DEFAULTS = {"accounts_url": "https://accounts.zoho.in", "crm_api": "https://www.zohoapis.in/crm/v8",
+                "people_api": "https://people.zoho.in", "sign_api": "https://sign.zoho.in/api/v1",
+                "mail_api": "https://mail.zoho.in/api", "mail_account_id": "4729951000000002002",
+                "from_address": "mannveer@surreyic.com"}
+
+    def __init__(self, cfg=None):
+        self.c = {**self.DEFAULTS, **((cfg or {}).get("zoho") or {})}
         self._tok, self._exp = None, 0
 
     # ---------------- auth
+    # ---------------- refresh token: env secret, else saved in Supabase, else swap ZOHO_GRANT_CODE once
+    def _sb(self, method, params=None, body=None):
+        url, key = os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+        if not (url and key):
+            return None
+        h = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json",
+             "Prefer": "resolution=merge-duplicates,return=minimal"}
+        r = requests.request(method, url.rstrip("/") + "/rest/v1/app_secrets", headers=h, params=params, json=body, timeout=30)
+        r.raise_for_status()
+        return r.json() if method == "GET" else None
+
+    def refresh_token(self):
+        if os.environ.get("ZOHO_REFRESH_TOKEN"):
+            return os.environ["ZOHO_REFRESH_TOKEN"]
+        rows = self._sb("GET", {"select": "value", "name": "eq.zoho_refresh_token"}) or []
+        if rows:
+            return rows[0]["value"]
+        code = os.environ.get("ZOHO_GRANT_CODE")
+        if not code:
+            raise RuntimeError("No Zoho refresh token: add ZOHO_GRANT_CODE (Self Client code) or ZOHO_REFRESH_TOKEN")
+        r = requests.post(f'{self.c["accounts_url"]}/oauth/v2/token', params={
+            "code": code, "client_id": os.environ["ZOHO_CLIENT_ID"], "client_secret": os.environ["ZOHO_CLIENT_SECRET"],
+            "grant_type": "authorization_code"}, timeout=30)
+        j = r.json()
+        if "refresh_token" not in j:
+            raise RuntimeError(f"Zoho code swap failed (code expired? make a new one): {j.get('error', j)}")
+        self._sb("POST", {"on_conflict": "name"}, [{"name": "zoho_refresh_token", "value": j["refresh_token"]}])
+        print("Zoho connected: refresh token saved in the database (app_secrets).")
+        return j["refresh_token"]
+
     def token(self):
         if self._tok and time.time() < self._exp - 60:
             return self._tok
         r = requests.post(f'{self.c["accounts_url"]}/oauth/v2/token', params={
-            "refresh_token": os.environ["ZOHO_REFRESH_TOKEN"],
+            "refresh_token": self.refresh_token(),
             "client_id": os.environ["ZOHO_CLIENT_ID"],
             "client_secret": os.environ["ZOHO_CLIENT_SECRET"],
             "grant_type": "refresh_token"}, timeout=30)
@@ -61,6 +96,12 @@ class Zoho:
             part = ",".join(f"'{x}'" for x in ids[i:i + size])
             out += self.coql(template.replace("{ids}", part))
         return out
+
+    def record(self, module, rid):
+        r = requests.get(f'{self.c["crm_api"]}/{module}/{rid}', headers=self._h(), timeout=60)
+        if r.status_code == 204:
+            return None
+        r.raise_for_status(); return (r.json().get("data") or [None])[0]
 
     def users(self):
         out, page = [], 1

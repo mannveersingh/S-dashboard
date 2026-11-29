@@ -5,7 +5,7 @@ Supabase project: **surrey-dashboard** (`pjwuyoyaniobllmtulbh`, Mumbai). Tables,
 ## 1. GitHub secrets (repo → Settings → Secrets and variables → Actions → New secret)
 | Name | Where to get it |
 |---|---|
-| `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_REFRESH_TOKEN` | api-console.zoho.in → Self Client. Scopes: `ZohoCRM.coql.READ,ZohoCRM.modules.READ,ZohoCRM.users.READ,ZohoPeople.attendance.READ,ZohoSign.documents.READ,ZohoMail.messages.CREATE` |
+| `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_GRANT_CODE` | api-console.zoho.in → Self Client → Generate Code (10 min; the first sync swaps it for a permanent refresh token saved in the database). Scopes: `ZohoCRM.coql.READ,ZohoCRM.modules.READ,ZohoCRM.users.READ,ZohoPeople.attendance.READ,ZohoSign.documents.READ,ZohoMail.messages.CREATE` |
 | `SUPABASE_SERVICE_ROLE_KEY` | supabase.com → project surrey-dashboard → Project Settings → API Keys → `service_role` (secret). Never put this in the website. |
 | `KIRO_API_KEY` | kiro.dev → a NEW key (the old one was pasted in chat – delete it) |
 
