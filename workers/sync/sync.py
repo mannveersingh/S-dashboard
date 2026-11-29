@@ -175,6 +175,9 @@ def main():
     ap.add_argument("--source", default=os.environ.get("SYNC_SOURCE", "manual"))
     a = ap.parse_args()
     z, s = Zoho(), Supa()
+    if not a.dry and os.environ.get("ZOHO_CLIENT_ID") and os.environ.get("ZOHO_CLIENT_SECRET"):
+        s.upsert("app_secrets", [{"name": "zoho_client_id", "value": os.environ["ZOHO_CLIENT_ID"]},
+                                 {"name": "zoho_client_secret", "value": os.environ["ZOHO_CLIENT_SECRET"]}], on_conflict="name")
     now = datetime.now(UTC)
     run = None if a.dry else s.insert("sync_runs", {"source": a.source}, returning=True)
     counts, events, errors = {}, [], []
@@ -207,7 +210,8 @@ def main():
             counts["first_touch"] = s.rpc("refresh_first_touch", {"p_since": "2000-01-01" if a.backfill else (now - timedelta(days=45)).isoformat()})
         except Exception as e:
             errors.append(f"first_touch: {e}")
-    for name, fn in (("open_calls", refresh_open_calls), ("attendance", sync_attendance), ("sign", sync_sign)):
+    # attendance is synced by the in-database job (supabase/functions/zoho-sync), which keeps no GPS data
+    for name, fn in (("open_calls", refresh_open_calls), ("sign", sync_sign)):
         try:
             counts[name] = fn(z, s, a.dry)
         except Exception as e:
