@@ -95,7 +95,7 @@ function User() {
     <div className="grid k6" style={{ marginBottom: 14 }}>
       <K l="Score" v={score(tot, o)} h={`Rank #${rank.pos} of ${rank.of}`} />
       <K l="Leads assigned / created" v={`${tot.leads_assigned} / ${tot.leads_created}`} h={`${rate ?? "–"}% contacted within 24h`} />
-      <K l="Calls made" v={tot.calls_made} h={`${mins(tot.call_minutes)} talk · ${tot.calls_scheduled} scheduled · ${tot.calls_missed} missed`} />
+      <K l="Calls logged" v={tot.calls_made} h={`${tot.calls_connected} connected · ${mins(tot.call_minutes)} talk · ${tot.calls_scheduled} scheduled · ${tot.calls_missed} missed`} />
       <K l="Tasks done" v={tot.tasks_completed} h={`${tot.tasks_created} created · ${tot.notes} notes`} />
       <K l="Retained" v={tot.retained} h={`${tot.deals_created} deals created · ${tot.deal_updates} deal updates`} />
       <K l="Active in CRM" v={mins(tot.active_minutes)} h={`${tot.days_active} active days`} />

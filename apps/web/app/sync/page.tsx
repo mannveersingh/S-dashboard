@@ -13,7 +13,7 @@ export default function Sync() {
   }, [tick]);
   const f = (s: string | null) => s ? new Date(s).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "–";
   return (<>
-    <div className="top"><div><h1>Sync status</h1><div className="sub">Zoho → dashboard copy. Instant updates from Zoho webhooks + a full check every 15 minutes.</div></div><LiveBadge /></div>
+    <div className="top"><div><h1>Sync status</h1><div className="sub">Zoho → dashboard copy. Runs automatically every 10 minutes inside the database (plus an hourly GitHub backup).</div></div><LiveBadge /></div>
     <div className="grid k6" style={{ marginBottom: 14 }}>{Object.entries(counts).map(([k, v]) => <div key={k} className="card kpi"><div className="l">{k}</div><div className="v">{v.toLocaleString()}</div></div>)}</div>
     <div className="grid c2">
       <div className="card"><h2>Per module</h2><table><thead><tr><th className="l">Module</th><th>Last run</th><th>Rows</th><th className="l">Error</th></tr></thead>

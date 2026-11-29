@@ -11,7 +11,7 @@ export default function Attendance() {
   const d = useDash({ period: "week" });
   const { tick } = useLive();
   const [att, setAtt] = useState<Record<string, any>>({});
-  useEffect(() => { supabase.from("attendance").select("email,day,status,first_in,last_out,total_hours").gte("day", d.range.from).lte("day", d.range.to)
+  useEffect(() => { supabase.from("attendance").select("email,day,status,first_in,last_out,total_hours,late_in,early_out").gte("day", d.range.from).lte("day", d.range.to)
     .then(({ data }) => setAtt(Object.fromEntries((data ?? []).map((a: any) => [a.email + "|" + a.day, a])))); }, [d.range.from, d.range.to, tick]);
   const act = Object.fromEntries(d.days.map((x) => [x.staff_id + "|" + x.day, x.active_minutes]));
   const days = daysBetween(d.range.from, d.range.to).slice(-14);
@@ -24,11 +24,11 @@ export default function Attendance() {
         <td className="l"><Link href={`/user?id=${s.id}`}><b>{s.full_name}</b></Link><div className="sub">{s.team} · {BRANCH_NAME[s.branch]}</div></td>
         {days.map((x) => { const a = att[s.email + "|" + x]; const m = Number(act[s.id + "|" + x] ?? 0);
           const cls = a?.status === "Present" ? "green" : a?.status ? "grey" : "";
-          return <td key={x} title={a ? `${a.status} · in ${a.first_in ?? "-"} · out ${a.last_out ?? "-"} · ${a.total_hours ?? ""}` : "No Zoho People record"}>
-            {a ? <span className={"pill " + cls}>{a.status === "Present" ? (a.first_in?.slice(-8, -3) || "In") : (a.status ?? "").slice(0, 6)}</span> : <span className="muted">·</span>}
+          return <td key={x} title={a ? `${a.status} · in ${a.first_in ?? "-"} · out ${a.last_out ?? "-"} · ${a.total_hours ?? ""} h${a.late_in ? " · late " + a.late_in : ""}${a.early_out ? " · left early " + a.early_out : ""}` : "No Zoho People record"}>
+            {a ? <span className={"pill " + (a.status === "Present" ? (a.late_in && a.late_in > "00:10" ? "amber" : "green") : a.status === "Absent" ? "red" : "grey")}>{a.status === "Present" ? (a.first_in?.slice(-8, -3) || "In") : (a.status ?? "").slice(0, 7)}</span> : <span className="muted">·</span>}
             <div className={m === 0 && a?.status === "Present" ? "bad sub" : "sub"}>{m ? mins(m) : "0m"}</div></td>; })}
       </tr>)}</tbody>
     </table></div>
-    <p className="sub">Red “0m” = checked in at Zoho People but no CRM activity that day.</p>
+    <p className="sub">Green = on time · Amber = more than 10 min late · Red = absent. Hover a cell for in/out times and hours (India time). Red “0m” = checked in but no CRM work that day.</p>
   </>);
 }

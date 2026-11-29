@@ -40,7 +40,7 @@ TABLES (all ids are Zoho ids as text):
     owner_id = assigned to; created_by_id = who created it; first_touch = first call (not cancelled) or note on the lead.
 - lead_touch view = leads + contact_state ('ontime' = contacted within 24h, 'late', 'never') + response_hours
 - calls(id, subject, owner_id, created_by_id, call_type ['Outbound','Inbound','Missed'], call_status ['Completed','Scheduled','Overdue','Cancelled'], call_start_time, duration_sec, what_id (lead id), created_time)
-    Count calls by OWNER (Aircall logs calls as created by Mannveer). A "made" call = duration_sec > 0 and not Missed.
+    Count calls by OWNER (Aircall logs calls as created by Mannveer). A logged call = any call except Missed/Cancelled/Scheduled/Overdue (matches Zoho). "Connected" = duration_sec > 0.
 - tasks(id, subject, owner_id, created_by_id, status ['Not Started','In Progress','Completed',...], priority, due_date, closed_time, what_id, created_time)
 - notes(id, created_by_id, parent_id (lead/deal id), parent_module, created_time)
 - deals(id, deal_name, owner_id, counselor_owner_id, stage, date_confirmation, initial_payment ['Yes'=retained], retained_date, retained,
@@ -52,18 +52,18 @@ TABLES (all ids are Zoho ids as text):
 - deal_money view = deals + cur, booked (full fee), collected (sum of confirmed payments), outcome ['Approved','Refused','On hold','Closed','In progress']
     MONEY RULE: never add different currencies together. Always group by currency. Zoho has no expense data, so "profit" can only be shown as
     booked fees vs collected vs pending (booked - collected); say that clearly.
-    Refusal rate = Refused / (Refused + Approved).
-- attendance(email, day, status, first_in, last_out, total_hours)  -- Zoho People, join staff on lower(email)
+    Refusal rate = Refused / (Refused + Approved). Count cases by stage from the deals table (all deals, including ones with no currency).
+- attendance(email, day, status ['Present','Absent','Weekend','Holiday',...], first_in, last_out, total_hours, working_hours, shift, late_in, early_out)  -- Zoho People (times in India time), join staff on lower(email)
 - sign_requests(id, name, owner_email, status, created_time)  -- Zoho Sign
 - email_log(id, sent_at, kind, staff_id, to_addr, subject, test_mode)  -- report emails sent
 - user_events view (sid = staff id, ts, kind) -- every CRM action, used for "active time"
 FUNCTIONS you can call in SQL:
-- daily_stats(from date, to date) -> per staff per day: leads_assigned, leads_created, leads_contacted_24h, leads_untouched, lead_updates, calls_made,
+- daily_stats(from date, to date) -> per staff per day: leads_assigned, leads_created, leads_contacted_24h, leads_untouched, lead_updates, calls_made (logged), calls_connected,
     call_minutes, calls_scheduled, calls_missed, calls_cancelled, notes, tasks_created, tasks_completed, deals_created, deal_updates, retained, active_minutes, first_activity, last_activity
 - staff_totals() -> all-time per staff: leads_owned, leads_created, owned_never_contacted, open_tasks, overdue_tasks, calls_total, notes_total, deals_counselor, retained_total, last_activity
 - open_items() -> per staff now: overdue_tasks, overdue_calls, untouched_leads_24h, open_tasks
 - case_summary(from date, to date, staff text) -> dim, k1, k2, deals, booked, collected (dims: stage, outcome, currency, visa, office, counselor, counselor_money, hold_reason, month, month_outcome, country)
-SCORE used on the leaderboard: +3 lead contacted ≤24h, +20 retained, +5 deal created, +2 task completed, +1 call made, +1 note, −3 lead never contacted, −1 per overdue task/call.
+SCORE used on the leaderboard: +3 lead contacted ≤24h, +20 retained, +5 deal created, +2 task completed, +1 call logged, +1 note, −3 lead never contacted, −1 per overdue task/call.
 Business rules: a counselor must contact every new lead within 24 hours; leads now owned by Reema (marketing) don't count against the previous owner.
 Always show names (join staff), not ids. Keep answers under ~250 words unless asked for detail. End with one useful follow-up suggestion when it fits.`;
 

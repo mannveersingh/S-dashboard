@@ -9,14 +9,14 @@ export type Day = {
   leads_assigned: number; leads_created: number; leads_contacted_24h: number; leads_untouched: number; lead_updates: number;
   calls_made: number; call_minutes: number; calls_scheduled: number; calls_missed: number; calls_cancelled: number;
   notes: number; tasks_created: number; tasks_completed: number; deals_created: number; deal_updates: number; retained: number;
-  active_minutes: number; first_activity: string | null; last_activity: string | null;
+  active_minutes: number; first_activity: string | null; last_activity: string | null; calls_connected: number;
 };
 export type Open = { staff_id: string; overdue_tasks: number; overdue_calls: number; untouched_leads_24h: number; open_tasks: number };
 export type Branch = { code: string; name: string; office: string; tz: string; manager_id: string; monthly_target: number };
 
 export const SUM_KEYS = ["leads_assigned", "leads_created", "leads_contacted_24h", "leads_untouched", "lead_updates", "calls_made",
   "call_minutes", "calls_scheduled", "calls_missed", "calls_cancelled", "notes", "tasks_created", "tasks_completed",
-  "deals_created", "deal_updates", "retained", "active_minutes"] as const;
+  "deals_created", "deal_updates", "retained", "active_minutes", "calls_connected"] as const;
 export type SumKey = typeof SUM_KEYS[number];
 export type Totals = Record<SumKey, number> & { days_active: number };
 
@@ -83,7 +83,7 @@ export function totalsBy(days: Day[], key: (d: Day) => string | undefined): Reco
 // Performance score (shown on the site with this exact explanation).
 export const SCORE_RULES = [
   ["Lead contacted within 24h", "+3 each"], ["Client retained (payment confirmed)", "+20 each"], ["New deal", "+5 each"],
-  ["Task completed", "+2 each"], ["Call made (connected)", "+1 each"], ["Note added", "+1 each"],
+  ["Task completed", "+2 each"], ["Call logged", "+1 each"], ["Note added", "+1 each"],
   ["Lead never contacted", "−3 each"], ["Overdue task / call (right now)", "−1 each"],
 ] as const;
 export function score(t: Totals, o?: Open) {

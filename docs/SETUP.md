@@ -42,3 +42,10 @@ Optional other free providers (OpenAI-compatible): set `AI_BASE_URL`, `AI_API_KE
 The AI only gets READ-ONLY access through `ai_query` (role `ai_reader`; no secrets, no admin list, no writes).
 Optional backup AI (recommended, free & very fast): add `GROQ_API_KEY` (free at https://console.groq.com/keys).
 The AI tries Gemini first and switches to Groq automatically when Google is busy. `AI_MODEL` picks the first Gemini model.
+
+## 8. Sync schedule (how data stays fresh)
+- Main: every 10 minutes inside Supabase — `pg_cron` job `zoho-sync-10min` calls the `zoho-sync` edge function
+  (leads, calls, tasks, notes, deals, open calls, first-contact times, attendance for the last 3 days; staff list hourly).
+- Backup: GitHub Action "Zoho sync" hourly (GitHub schedules can be late — that's why the main job lives in Supabase).
+- Attendance backfill: `select net.http_post(url := '…/functions/v1/zoho-sync?key=' || (select value from app_secrets where name='sync_key'), body := '{"attendance_from":"2026-10-01"}'::jsonb);`
+- Calls: "logged" = every call Zoho counts (except missed/cancelled/scheduled); "connected" = calls with talk time.

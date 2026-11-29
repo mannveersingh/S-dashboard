@@ -74,7 +74,7 @@ export default function Overview() {
     <div className="grid k6" style={{ marginBottom: 14 }}>
       <Kpi l="Leads assigned" v={all.leads_assigned} h={`${all.leads_created} created by the team`} href="/leads" />
       <Kpi l="Contacted within 24h" v={rate === null ? "–" : rate + "%"} h={`${all.leads_untouched} never contacted`} tone={rate !== null && rate < 70 ? "bad" : "good"} />
-      <Kpi l="Calls made" v={all.calls_made} h={`${mins(all.call_minutes)} talk · ${all.calls_scheduled} scheduled`} />
+      <Kpi l="Calls logged" v={all.calls_made} h={`${all.calls_connected} connected · ${mins(all.call_minutes)} talk · ${all.calls_scheduled} scheduled`} />
       <Kpi l="Notes added" v={all.notes} h={`${all.lead_updates} lead updates`} />
       <Kpi l="Tasks completed" v={all.tasks_completed} h={`${all.tasks_created} tasks created`} />
       <Kpi l="Clients retained" v={all.retained} h={`${all.deals_created} new deals`} tone="good" />

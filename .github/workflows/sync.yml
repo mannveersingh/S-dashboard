@@ -4,7 +4,7 @@ name: Zoho sync
 # READ-ONLY on Zoho. Instant updates come from the Zoho webhook; this is the safety net.
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "37 * * * *"   # hourly backup; the main 10-minute sync runs inside Supabase (pg_cron + zoho-sync)
   workflow_dispatch:
     inputs:
       backfill: {description: "Re-read everything modified since YYYY-MM-DD (first run: e.g. 2026-10-01)", required: false, default: ""}

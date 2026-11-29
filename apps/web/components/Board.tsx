@@ -13,7 +13,8 @@ const COLS: Col[] = [
   { k: "rate", l: "≤24h", g: "Leads (period)", v: (r) => r.rate ?? -1, r: (r) => r.rate === null ? <span className="muted">–</span> :
     <span className={r.rate >= 90 ? "good" : r.rate < 60 ? "bad" : ""}>{r.rate}%</span> },
   { k: "untouched", l: "Never", g: "Leads (period)", v: (r) => r.t.leads_untouched, r: (r) => r.t.leads_untouched ? <span className="bad">{r.t.leads_untouched}</span> : 0 },
-  { k: "calls", l: "Made", g: "Calls", v: (r) => r.t.calls_made },
+  { k: "calls", l: "Logged", g: "Calls", v: (r) => r.t.calls_made },
+  { k: "conn", l: "Connected", g: "Calls", v: (r) => r.t.calls_connected },
   { k: "talk", l: "Talk", g: "Calls", v: (r) => r.t.call_minutes, r: (r) => mins(r.t.call_minutes) },
   { k: "sched", l: "Sched.", g: "Calls", v: (r) => r.t.calls_scheduled },
   { k: "notes", l: "Notes", g: "Work", v: (r) => r.t.notes },
