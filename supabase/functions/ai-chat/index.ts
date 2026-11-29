@@ -7,19 +7,26 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const BASE = Deno.env.get("AI_BASE_URL") ?? "https://generativelanguage.googleapis.com/v1beta/openai";
-const KEY = Deno.env.get("AI_API_KEY") ?? Deno.env.get("GEMINI_API_KEY") ?? "";
-// Try models in order; free-tier models are sometimes "busy" (503/429), so fall back automatically.
-const MODELS = [...new Set([Deno.env.get("AI_MODEL"), "gemini-3.8-flash", "gemini-3.5-flash", "gemini-flash-latest",
-  "gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"].filter(Boolean) as string[])];
-let MODEL = MODELS[0];
+// Free AI providers, tried in order. If one is busy (503/429/slow) the next one answers.
+//   Google Gemini (GEMINI_API_KEY, free)  +  optional Groq (GROQ_API_KEY, free, very fast)  +  optional custom (AI_BASE_URL/AI_API_KEY/AI_MODEL)
+type Prov = { name: string; base: string; key: string; models: string[] };
+const PROVIDERS: Prov[] = [];
+if (Deno.env.get("AI_BASE_URL") && Deno.env.get("AI_API_KEY")) PROVIDERS.push({ name: "custom", base: Deno.env.get("AI_BASE_URL")!, key: Deno.env.get("AI_API_KEY")!, models: [Deno.env.get("AI_MODEL") ?? ""] });
+if (Deno.env.get("GEMINI_API_KEY")) PROVIDERS.push({ name: "gemini", base: "https://generativelanguage.googleapis.com/v1beta/openai", key: Deno.env.get("GEMINI_API_KEY")!,
+  models: [...new Set([Deno.env.get("AI_MODEL") ?? "gemini-3.1-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-flash-lite-latest"])] });
+if (Deno.env.get("GROQ_API_KEY")) PROVIDERS.push({ name: "groq", base: "https://api.groq.com/openai/v1", key: Deno.env.get("GROQ_API_KEY")!,
+  models: ["llama-3.3-70b-versatile", "openai/gpt-oss-120b"] });
+const KEY = PROVIDERS.length ? "ok" : "";
+let MODEL = "";
+let preferred = 0;   // index into the flat (provider, model) list that last worked
+const CHAIN = PROVIDERS.flatMap((p) => p.models.filter(Boolean).map((m) => ({ p, m })));
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 
 const SCHEMA = `
 You are "Surrey AI", the analytics assistant inside the Surrey Immigration team dashboard. You talk to the bosses/admins.
 Answer like a sharp business analyst: direct, short, numbers first, simple English (Indian business context). Use markdown tables/bullets when useful.
 ALWAYS get facts with the run_sql tool before answering data questions. Never invent numbers. If data is missing, say so.
-You can run several queries. Postgres SQL, SELECT only, max 300 rows returned (aggregate in SQL!). Prefer ONE well-built query over many small ones.
+You can run several queries. Postgres SQL, SELECT only, max 300 rows returned (aggregate in SQL!). Use at most 2 queries: prefer ONE well-built query (case_summary / daily_stats / staff_totals are fastest).
 
 TODAY: {{today}} (India time). India staff work in Asia/Kolkata, Canada staff in America/Vancouver.
 Convert times: (ts at time zone 'Asia/Kolkata')::date for India days.
@@ -63,28 +70,26 @@ Always show names (join staff), not ids. Keep answers under ~250 words unless as
 const TOOLS = [{ type: "function", function: { name: "run_sql", description: "Run one read-only Postgres SELECT on the Surrey dashboard database. Returns JSON rows (max 300).",
   parameters: { type: "object", properties: { sql: { type: "string", description: "A single SELECT (or WITH ... SELECT) statement" }, why: { type: "string", description: "One short line: what this query checks" } }, required: ["sql"] } } }];
 
-async function llm(messages: any[], final = false) {
+async function llm(messages: any[], final: boolean, deadline: number) {
   let lastErr = "";
-  const order = [MODEL, ...MODELS.filter((m) => m !== MODEL)];
-  for (const model of order) {
-    const body: any = { model, messages, temperature: 0.2, tools: TOOLS };
+  const order = [...CHAIN.slice(preferred), ...CHAIN.slice(0, preferred)];
+  for (const { p, m } of order) {
+    const left = deadline - Date.now();
+    if (left < 4000) break;
+    const body: any = { model: m, messages, temperature: 0.2, tools: TOOLS };
     if (final) body.tool_choice = "none";
-    if (BASE.includes("googleapis") && !model.includes("lite")) body.reasoning_effort = "low";
+    if (p.name === "gemini" && !m.includes("lite")) body.reasoning_effort = "low";
     try {
-      const r = await fetch(`${BASE}/chat/completions`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${KEY}` },
-        body: JSON.stringify(body), signal: AbortSignal.timeout(25_000) });
+      const r = await fetch(`${p.base}/chat/completions`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${p.key}` },
+        body: JSON.stringify(body), signal: AbortSignal.timeout(Math.min(20_000, left)) });
       const raw = await r.json();
       const j = Array.isArray(raw) ? raw[0] : raw;
-      if (r.ok && j?.choices) { MODEL = model; return j.choices[0]?.message; }
+      if (r.ok && j?.choices) { MODEL = `${p.name}/${m}`; preferred = CHAIN.findIndex((x) => x.p === p && x.m === m); return j.choices[0]?.message; }
       lastErr = j?.error?.message ?? JSON.stringify(j).slice(0, 200);
-      if (![429, 500, 503, 404].includes(r.status) && !/demand|overload|unavailable|quota/i.test(lastErr)) throw new Error(lastErr);
-    } catch (e) {
-      lastErr = String((e as Error).message ?? e);
-      if (!/timed out|abort|demand|overload|unavailable|quota|fetch/i.test(lastErr)) throw e;
-    }
-    console.log(`model ${model} busy: ${lastErr.slice(0, 80)} -> trying next`);
+    } catch (e) { lastErr = String((e as Error).message ?? e); }
+    console.log(`${p.name}/${m} failed: ${lastErr.slice(0, 90)} -> next`);
   }
-  throw new Error("All free AI models are busy right now. Please try again in a minute. (" + lastErr.slice(0, 120) + ")");
+  throw new Error("The free AI service is busy right now — please ask again in a minute. (" + lastErr.slice(0, 100) + ")");
 }
 
 Deno.serve(async (req) => {
@@ -97,31 +102,32 @@ Deno.serve(async (req) => {
     if (!email) return json({ error: "Please sign in again." }, 401);
     const { data: adm } = await sb.from("admins").select("email").ilike("email", email).maybeSingle();
     if (!adm) return json({ error: "Only boss/admin accounts can use the AI." }, 403);
-    if (!KEY) return json({ error: "AI key missing. Add GEMINI_API_KEY in Supabase → Edge Functions → Secrets (free at aistudio.google.com/apikey)." }, 500);
+    if (!KEY) return json({ error: "AI key missing. Add GEMINI_API_KEY (or GROQ_API_KEY) in Supabase → Edge Functions → Secrets." }, 500);
 
     const body = await req.json();
     const history = (body.messages ?? []).slice(-12).map((m: any) => ({ role: m.role === "user" ? "user" : "assistant", content: String(m.content ?? "").slice(0, 4000) }));
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
     const ctx = body.context ? `\nThe user is currently looking at: ${String(body.context).slice(0, 300)}` : "";
     const messages: any[] = [{ role: "system", content: SCHEMA.replace("{{today}}", today) + ctx }, ...history];
-    const steps: any[] = []; const t0 = Date.now();
-    for (let i = 0; i < 6 && Date.now() - t0 < 90_000; i++) {
-      const m = await llm(messages);
+    const steps: any[] = []; const t0 = Date.now(); const deadline = t0 + 85_000;
+    for (let i = 0; i < 4 && Date.now() - t0 < 55_000; i++) {
+      const m = await llm(messages, false, deadline - 15_000);
       console.log(`round ${i} ${Date.now() - t0}ms model=${MODEL} tools=${(m?.tool_calls ?? []).length}`);
       if (!m) throw new Error("Empty answer from AI");
       const calls = m.tool_calls ?? [];
       if (!calls.length) return json({ answer: m.content ?? "", steps, model: MODEL });
       messages.push({ role: "assistant", content: m.content ?? "", tool_calls: calls });
-      for (const c of calls) {
+      for (const c of calls.slice(0, 3)) {
         let args: any = {}; try { args = JSON.parse(c.function?.arguments ?? "{}"); } catch { /* ignore */ }
         const { data, error } = await sb.rpc("ai_query", { q: String(args.sql ?? "") });
         const rows = error ? { error: error.message } : data;
         steps.push({ why: args.why ?? "", sql: args.sql, rows: Array.isArray(rows) ? rows.length : 0, error: error?.message });
-        messages.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(rows).slice(0, 30000) });
+        messages.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(rows).slice(0, 20000) });
       }
+      for (const c of calls.slice(3)) messages.push({ role: "tool", tool_call_id: c.id, content: "skipped: too many queries at once" });
     }
-    messages.push({ role: "user", content: "Answer now with what you have." });
-    const last = await llm(messages, true);
+    messages.push({ role: "user", content: "Answer now with the data you already have. No more queries." });
+    const last = await llm(messages, true, deadline);
     return json({ answer: last?.content ?? "I could not finish that analysis.", steps, model: MODEL });
   } catch (e) {
     console.log("error", String(e));

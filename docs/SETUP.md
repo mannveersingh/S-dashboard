@@ -40,3 +40,5 @@ Supabase → Edge Functions → Secrets → add `GEMINI_API_KEY` (free key from 
 Optional other free providers (OpenAI-compatible): set `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`
 (e.g. Groq: `https://api.groq.com/openai/v1`, model `llama-3.3-70b-versatile`).
 The AI only gets READ-ONLY access through `ai_query` (role `ai_reader`; no secrets, no admin list, no writes).
+Optional backup AI (recommended, free & very fast): add `GROQ_API_KEY` (free at https://console.groq.com/keys).
+The AI tries Gemini first and switches to Groq automatically when Google is busy. `AI_MODEL` picks the first Gemini model.
