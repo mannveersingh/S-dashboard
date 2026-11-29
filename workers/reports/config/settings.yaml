@@ -1,0 +1,80 @@
+# Surrey Immigration – CRM report settings
+# Edit this file (or ask Claude) to change rules. The code reads it on every run.
+
+zoho:
+  accounts_url: https://accounts.zoho.in
+  crm_api: https://www.zohoapis.in/crm/v8
+  people_api: https://people.zoho.in
+  sign_api: https://sign.zoho.in/api/v1
+  mail_api: https://mail.zoho.in/api
+  mail_account_id: "4729951000000002002"
+  from_address: mannveer@surreyic.com
+  crm_link_base: https://crm.zoho.in/crm/org60059564997/tab/
+
+# TEST MODE: when on, EVERY email goes only to test_to with "[TEST]" in the subject.
+# Turn off only after Mannveer approves (or set repo variable TEST_MODE=0).
+test_mode: true
+test_to: mannveer@surreyic.com
+
+offices:
+  india:
+    tz: Asia/Kolkata
+    tz_label: IST
+    roles: ["1126240000001100840", "1126240000001100822"]   # Counselor, OTC
+    holidays: ["2026-11-24"]
+  canada:
+    tz: America/Vancouver
+    tz_label: PT
+    roles: ["1126240000004087841", "1126240000004087853"]   # Manager Canada Team, Sales Canada Team
+    holidays: []
+
+branches:
+  karnal: ["1126240000016912014", "1126240000009158005"]    # Gurpreet Sethi, Amanpreet Kaur
+  # every other India user = ludhiana; canada users = surrey_canada
+
+branch_managers:
+  ludhiana:      {first: Ratika,    to: ratika@surreyic.ca, target: 300}
+  karnal:        {first: Amanpreet, to: aman@surreyic.com,  target: 50}
+  surrey_canada: {first: Jasmine,   to: jasmine@surreyic.ca, target: 200}
+branch_report_cc: ["bsidhu@surreyic.com", "gsidhu@surreyic.ca"]
+boss_to: ["bsidhu@surreyic.com", "gsidhu@surreyic.ca"]
+ludhiana_staff_cc: ratika@surreyic.ca        # CC on Ludhiana staff emails only
+
+out_of_scope_users:
+  - "1126240000010037001"   # Anjli – Front Desk from 26 Nov 2026
+  - "1126240000001596001"   # Reema – Marketing
+  - "1126240000003225001"   # Ujjala – Admission Counselor
+
+reema_user_id: "1126240000001596001"   # leads now owned by Reema never count for anyone
+
+grace_until:            # no warnings/strikes up to and including this report day
+  "1126240000018708035": "2026-11-27"   # Nisha Kumari
+  "1126240000018776001": "2026-11-27"   # Indresh Kaur Gill
+  "1126240000016912014": "2026-11-27"   # Gurpreet Sethi
+  "1126240000018443369": "2026-11-27"   # Jaismeen Brar
+
+relief:                 # one-day relief: report_day -> list of user ids (+ message)
+  "2026-11-27":
+    users: ["1126240000001269033", "1126240000001313001"]   # Alisha, Gurbakshish
+    message: "Well done! You have contacted all the leads that were created by you or assigned to you. Because of this effort, we are giving you relief today – no warning. Please keep it up: contact every lead created or assigned to you within 24 hours, every day."
+
+rules:
+  warning_window_start: "2026-11-20"   # leads/tasks before this = backlog (never warn)
+  lead_hours: 24
+  overdue_days: 2
+  clean_days_reset: 30
+  # Runbook 4b: a strike ONLY comes from an item in that day's 3 PM reminder still uncleared at 23:59
+  three_pm_rule: true
+  reminder_hour: 15
+
+writer:
+  enabled: true             # Kiro writes personal text; falls back to fixed text if it fails
+  kiro_model: claude-sonnet-4.6
+  timeout_seconds: 180
+
+occasions:                  # date: greeting (add more any time)
+  "2026-11-24": "Happy Gurpurab"
+  "2026-12-25": "Merry Christmas"
+  "2027-01-01": "Happy New Year"
+  "2027-01-13": "Happy Lohri"
+  "2027-01-26": "Happy Republic Day"

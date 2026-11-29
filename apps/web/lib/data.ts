@@ -1,0 +1,97 @@
+import { supabase } from "./supabase";
+
+export type Staff = {
+  id: string; full_name: string; email: string; role_name: string; team: string; office: string;
+  branch: string; tz: string; in_scope: boolean; warning_level: number; warning_note: string | null; status: string;
+};
+export type Day = {
+  staff_id: string; day: string;
+  leads_assigned: number; leads_created: number; leads_contacted_24h: number; leads_untouched: number; lead_updates: number;
+  calls_made: number; call_minutes: number; calls_scheduled: number; calls_missed: number; calls_cancelled: number;
+  notes: number; tasks_created: number; tasks_completed: number; deals_created: number; deal_updates: number; retained: number;
+  active_minutes: number; first_activity: string | null; last_activity: string | null;
+};
+export type Open = { staff_id: string; overdue_tasks: number; overdue_calls: number; untouched_leads_24h: number; open_tasks: number };
+export type Branch = { code: string; name: string; office: string; tz: string; manager_id: string; monthly_target: number };
+
+export const SUM_KEYS = ["leads_assigned", "leads_created", "leads_contacted_24h", "leads_untouched", "lead_updates", "calls_made",
+  "call_minutes", "calls_scheduled", "calls_missed", "calls_cancelled", "notes", "tasks_created", "tasks_completed",
+  "deals_created", "deal_updates", "retained", "active_minutes"] as const;
+export type SumKey = typeof SUM_KEYS[number];
+export type Totals = Record<SumKey, number> & { days_active: number };
+
+// ---------- dates (India time is the default "today")
+export const fmt = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }); // yyyy-mm-dd
+export const addDays = (s: string, n: number) => { const d = new Date(s + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+export const today = () => fmt(new Date());
+
+export type PeriodKey = "today" | "yesterday" | "week" | "month" | "last30" | "lastmonth" | "custom";
+export const PERIODS: { key: PeriodKey; label: string }[] = [
+  { key: "today", label: "Today" }, { key: "yesterday", label: "Yesterday" }, { key: "week", label: "This week" },
+  { key: "month", label: "This month" }, { key: "lastmonth", label: "Last month" }, { key: "last30", label: "Last 30 days" },
+  { key: "custom", label: "Custom" },
+];
+export function periodRange(p: PeriodKey, custom?: { from: string; to: string }): { from: string; to: string } {
+  const t = today();
+  const dow = new Date(t + "T12:00:00Z").getUTCDay(); // 0 = Sun
+  switch (p) {
+    case "today": return { from: t, to: t };
+    case "yesterday": return { from: addDays(t, -1), to: addDays(t, -1) };
+    case "week": return { from: addDays(t, -((dow + 6) % 7)), to: t };
+    case "month": return { from: t.slice(0, 8) + "01", to: t };
+    case "lastmonth": { const end = addDays(t.slice(0, 8) + "01", -1); return { from: end.slice(0, 8) + "01", to: end }; }
+    case "last30": return { from: addDays(t, -29), to: t };
+    default: return custom ?? { from: t, to: t };
+  }
+}
+export function daysBetween(from: string, to: string) {
+  const out: string[] = []; for (let d = from; d <= to; d = addDays(d, 1)) out.push(d); return out;
+}
+
+// ---------- fetch
+export async function loadStaff(): Promise<Staff[]> {
+  const { data, error } = await supabase.from("staff").select("*").eq("status", "active").order("full_name");
+  if (error) throw error; return data as Staff[];
+}
+export async function loadBranches(): Promise<Branch[]> {
+  const { data, error } = await supabase.from("branches").select("*").order("name");
+  if (error) throw error; return data as Branch[];
+}
+export async function loadDays(from: string, to: string): Promise<Day[]> {
+  const { data, error } = await supabase.rpc("daily_stats", { p_from: from, p_to: to });
+  if (error) throw error; return (data ?? []) as Day[];
+}
+export async function loadOpen(): Promise<Record<string, Open>> {
+  const { data, error } = await supabase.rpc("open_items");
+  if (error) throw error;
+  return Object.fromEntries(((data ?? []) as Open[]).map((o) => [o.staff_id, o]));
+}
+
+// ---------- maths
+export function emptyTotals(): Totals { const t: any = { days_active: 0 }; SUM_KEYS.forEach((k) => (t[k] = 0)); return t; }
+export function totalsBy(days: Day[], key: (d: Day) => string | undefined): Record<string, Totals> {
+  const out: Record<string, Totals> = {};
+  for (const d of days) {
+    const k = key(d); if (!k) continue;
+    const t = (out[k] ??= emptyTotals());
+    SUM_KEYS.forEach((s) => (t[s] += Number(d[s]) || 0));
+    if (Number(d.active_minutes) > 0) t.days_active += 1;
+  }
+  return out;
+}
+
+// Performance score (shown on the site with this exact explanation).
+export const SCORE_RULES = [
+  ["Lead contacted within 24h", "+3 each"], ["Client retained (payment confirmed)", "+20 each"], ["New deal", "+5 each"],
+  ["Task completed", "+2 each"], ["Call made (connected)", "+1 each"], ["Note added", "+1 each"],
+  ["Lead never contacted", "−3 each"], ["Overdue task / call (right now)", "−1 each"],
+] as const;
+export function score(t: Totals, o?: Open) {
+  const s = t.leads_contacted_24h * 3 + t.retained * 20 + t.deals_created * 5 + t.tasks_completed * 2 + t.calls_made + t.notes
+    - t.leads_untouched * 3 - (o ? o.overdue_tasks + o.overdue_calls : 0);
+  return Math.round(s);
+}
+export const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : null);
+export const mins = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${Math.round(m % 60)}m` : `${Math.round(m)}m`);
+export const BRANCH_NAME: Record<string, string> = { ludhiana: "Ludhiana", karnal: "Karnal", surrey: "Surrey (Canada)" };
+export const TEAMS = ["Counselor", "Branch Manager", "Marketing", "Filing Head", "Filing Team", "Accounts", "Front Desk", "Coordinator", "Leadership"];

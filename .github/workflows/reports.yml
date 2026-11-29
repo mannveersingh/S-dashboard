@@ -1,0 +1,75 @@
+name: Email reports
+
+# The daily staff / 3 PM / branch / preview emails.
+# SCHEDULE IS OFF ON PURPOSE: the Claude.ai scheduled tasks still send the real emails.
+# Turning both on would send every email twice. When Mannveer says "switch to GitHub",
+# uncomment the schedule block below and pause the Claude.ai tasks.
+on:
+  # schedule:
+  #   - cron: "45 1 * * 1-6"    # 7:15 AM IST   – India warning preview (to Mannveer)
+  #   - cron: "15 4 * * 1-6"    # 9:45 AM IST   – India staff + Ratika + Karnal
+  #   - cron: "45 9 * * 1-6"    # 3:15 PM IST   – India 3 PM reminders
+  #   - cron: "45 16 * * 1-6"   # 9:45 AM PDT   – Canada staff + Jasmine (summer)
+  #   - cron: "45 17 * * 1-6"   # 9:45 AM PST   – Canada staff + Jasmine (winter)
+  #   - cron: "15 22 * * 1-6"   # 3:15 PM PDT   – Canada 3 PM reminders (summer)
+  #   - cron: "15 23 * * 1-6"   # 3:15 PM PST   – Canada 3 PM reminders (winter)
+  workflow_dispatch:
+    inputs:
+      mode:   {description: "staff | reminder | preview", required: true, default: preview}
+      office: {description: "india | canada", required: true, default: india}
+      day:    {description: "report day YYYY-MM-DD (optional)", required: false, default: ""}
+      dry:    {description: "true = build only, send nothing", required: false, default: "true"}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: surrey-reports
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults: {run: {working-directory: workers/reports}}
+    env:
+      ZOHO_CLIENT_ID: ${{ secrets.ZOHO_CLIENT_ID }}
+      ZOHO_CLIENT_SECRET: ${{ secrets.ZOHO_CLIENT_SECRET }}
+      ZOHO_REFRESH_TOKEN: ${{ secrets.ZOHO_REFRESH_TOKEN }}
+      KIRO_API_KEY: ${{ secrets.KIRO_API_KEY }}
+      SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://pjwuyoyaniobllmtulbh.supabase.co' }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      TEST_MODE: ${{ vars.TEST_MODE || '1' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - name: Install Kiro CLI
+        run: curl -fsSL https://cli.kiro.dev/install | bash && echo "$HOME/.local/bin" >> $GITHUB_PATH
+        continue-on-error: true
+      - name: Pick the job
+        id: pick
+        run: |
+          case "${{ github.event.schedule }}" in
+            "45 1 * * 1-6")  echo "cmd=preview" >> $GITHUB_OUTPUT ;;
+            "15 4 * * 1-6")  echo "cmd=staff --office india" >> $GITHUB_OUTPUT ;;
+            "45 9 * * 1-6")  echo "cmd=reminder --office india" >> $GITHUB_OUTPUT ;;
+            "45 16 * * 1-6"|"45 17 * * 1-6") echo "cmd=staff --office canada --window 9-10" >> $GITHUB_OUTPUT ;;
+            "15 22 * * 1-6"|"15 23 * * 1-6") echo "cmd=reminder --office canada --window 15-16" >> $GITHUB_OUTPUT ;;
+            *) C="${{ inputs.mode }} --office ${{ inputs.office }}"
+               [ -n "${{ inputs.day }}" ] && C="$C --day ${{ inputs.day }}"
+               [ "${{ inputs.dry }}" = "true" ] && C="$C --dry"
+               echo "cmd=$C" >> $GITHUB_OUTPUT ;;
+          esac
+      - name: Run report
+        run: python src/run.py ${{ steps.pick.outputs.cmd }}
+      - name: Save state (strike log, 3 PM log, sent log)
+        if: always()
+        run: |
+          git config user.name "surrey-bot"; git config user.email "bot@users.noreply.github.com"
+          git add state/ || true
+          git diff --cached --quiet || (git commit -m "state: ${{ steps.pick.outputs.cmd }} $(date -u +%F)" && git pull --rebase && git push)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: emails, path: workers/reports/out/, retention-days: 14}

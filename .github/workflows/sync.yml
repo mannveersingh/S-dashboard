@@ -1,0 +1,38 @@
+name: Zoho sync
+
+# Copies Zoho CRM / People / Sign into the dashboard database every 15 minutes.
+# READ-ONLY on Zoho. Instant updates come from the Zoho webhook; this is the safety net.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      backfill: {description: "Re-read everything modified since YYYY-MM-DD (first run: e.g. 2026-10-01)", required: false, default: ""}
+      dry:      {description: "true = read Zoho only, write nothing", required: false, default: "false"}
+
+concurrency:
+  group: zoho-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ZOHO_CLIENT_ID: ${{ secrets.ZOHO_CLIENT_ID }}
+      ZOHO_CLIENT_SECRET: ${{ secrets.ZOHO_CLIENT_SECRET }}
+      ZOHO_REFRESH_TOKEN: ${{ secrets.ZOHO_REFRESH_TOKEN }}
+      SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://pjwuyoyaniobllmtulbh.supabase.co' }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      SYNC_SOURCE: ${{ github.event_name == 'schedule' && 'github-15min' || 'manual' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install requests
+      - name: Sync
+        run: |
+          ARGS=""
+          [ -n "${{ inputs.backfill }}" ] && ARGS="$ARGS --backfill ${{ inputs.backfill }}"
+          [ "${{ inputs.dry }}" = "true" ] && ARGS="$ARGS --dry"
+          python -m workers.sync.sync $ARGS

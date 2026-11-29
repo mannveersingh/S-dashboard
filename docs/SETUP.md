@@ -1,0 +1,36 @@
+# Setup – step by step
+
+Supabase project: **surrey-dashboard** (`pjwuyoyaniobllmtulbh`, Mumbai). Tables, security and the webhook function are already created.
+
+## 1. GitHub secrets (repo → Settings → Secrets and variables → Actions → New secret)
+| Name | Where to get it |
+|---|---|
+| `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_REFRESH_TOKEN` | api-console.zoho.in → Self Client. Scopes: `ZohoCRM.coql.READ,ZohoCRM.modules.READ,ZohoCRM.users.READ,ZohoPeople.attendance.READ,ZohoSign.documents.READ,ZohoMail.messages.CREATE` |
+| `SUPABASE_SERVICE_ROLE_KEY` | supabase.com → project surrey-dashboard → Project Settings → API Keys → `service_role` (secret). Never put this in the website. |
+| `KIRO_API_KEY` | kiro.dev → a NEW key (the old one was pasted in chat – delete it) |
+
+## 2. First data fill
+GitHub → Actions → **Zoho sync** → Run workflow → backfill `2026-10-01`. Takes a few minutes. After that it runs by itself every 15 minutes.
+
+## 3. Website on Vercel
+1. vercel.com → Add New → Project → import `mannveersingh/S-dashboard`.
+2. **Root Directory: `apps/web`**. Framework: Next.js. Deploy.
+3. (Optional) Environment variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` – values in `apps/web/.env.example` (already built in as defaults).
+
+## 4. Login links
+Supabase → Authentication → URL Configuration:
+- Site URL = your Vercel link (e.g. `https://s-dashboard.vercel.app`)
+- Redirect URLs: add the same link.
+- Authentication → Sign In / Providers → Email: you may turn **off** "Allow new users to sign up" after the bosses have logged in once.
+
+Who can log in = table `admins` (Mannveer, Boota Sir (.ca and .com), Gurjot Sir, Preet Sidhu). Add/remove rows to change.
+
+## 5. Instant updates (webhook)
+1. Supabase → Edge Functions → Secrets: add `WEBHOOK_SECRET` (any long random text), `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_REFRESH_TOKEN`.
+2. In Zoho CRM, a workflow rule per module (Leads, Calls, Tasks, Notes*, Deals) "on create or edit" → Webhook → POST
+   `https://pjwuyoyaniobllmtulbh.supabase.co/functions/v1/zoho-webhook?key=<WEBHOOK_SECRET>&module=Leads&id=${Leads.Lead Id}`
+   (*Notes can't trigger workflows in Zoho; they arrive with the 15-minute sync.)
+   This step **changes Zoho settings**, so Claude only does it after Mannveer says yes.
+
+## 6. Email reports from GitHub (later)
+`reports.yml` is manual-only so emails are not sent twice. To move from Claude.ai to GitHub: uncomment its schedule, set repo variable `TEST_MODE=0` when ready, and pause the Claude.ai scheduled tasks.
