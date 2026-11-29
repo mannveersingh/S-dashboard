@@ -13,7 +13,7 @@ from workers.common.supa import Supa
 
 UTC = timezone.utc
 OVERLAP = timedelta(minutes=20)          # re-read a little to never miss a change
-WINDOW = timedelta(days=3)               # chunk size for big backfills (COQL paging limits)
+WINDOW = timedelta(days=int(os.environ.get("WINDOW_DAYS", "3")))   # chunk size for big backfills (COQL paging limits)
 
 # ---- who is who
 KARNAL = {"1126240000016912014", "1126240000009158005", "1126240000010037001"}   # Gurpreet Sethi, Amanpreet Kaur, Anjli
@@ -35,8 +35,9 @@ def _dur(c):
         return 0
 
 MODULES = {
-    "Leads": ("leads", "Full_Name, Owner, Created_By, Modified_By, Lead_Source, Lead_Status, Created_Time, Modified_Time",
-              lambda r: {"id": r["id"], "full_name": r.get("Full_Name"), "owner_id": _id(r.get("Owner")),
+    "Leads": ("leads", "Full_Name, Email, Phone, Mobile, Country, Owner, Created_By, Modified_By, Lead_Source, Lead_Status, Created_Time, Modified_Time",
+              lambda r: {"id": r["id"], "full_name": r.get("Full_Name"), "email": r.get("Email"), "phone": r.get("Phone"),
+                         "mobile": r.get("Mobile"), "country": r.get("Country"), "owner_id": _id(r.get("Owner")),
                          "created_by_id": _id(r.get("Created_By")), "modified_by_id": _id(r.get("Modified_By")),
                          "lead_source": r.get("Lead_Source"), "lead_status": r.get("Lead_Status"),
                          "created_time": r.get("Created_Time"), "modified_time": r.get("Modified_Time")}),
@@ -158,6 +159,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--backfill", help="yyyy-mm-dd: re-read everything modified since this date")
     ap.add_argument("--dry", action="store_true")
+    ap.add_argument("--modules", default="", help="comma list, e.g. Leads (default: all)")
     ap.add_argument("--source", default=os.environ.get("SYNC_SOURCE", "manual"))
     a = ap.parse_args()
     z, s = Zoho(), Supa()
@@ -169,7 +171,8 @@ def main():
         counts["staff"] = sync_staff(z, s, a.dry)
     except Exception as e:
         errors.append(f"staff: {e}")
-    for mod in MODULES:
+    mods = [m.strip() for m in a.modules.split(",") if m.strip()] or list(MODULES)
+    for mod in mods:
         if a.backfill:
             start = datetime.fromisoformat(a.backfill).replace(tzinfo=UTC)
         elif state.get(mod, {}).get("cursor"):
@@ -187,6 +190,11 @@ def main():
             errors.append(f"{mod}: {e}")
             if not a.dry:
                 s.upsert("sync_state", [{"module": mod, "last_run": now.isoformat(), "last_error": str(e)[:500]}], on_conflict="module")
+    if not a.dry:
+        try:
+            counts["first_touch"] = s.rpc("refresh_first_touch", {"p_since": "2000-01-01" if a.backfill else (now - timedelta(days=45)).isoformat()})
+        except Exception as e:
+            errors.append(f"first_touch: {e}")
     for name, fn in (("open_calls", refresh_open_calls), ("attendance", sync_attendance), ("sign", sync_sign)):
         try:
             counts[name] = fn(z, s, a.dry)

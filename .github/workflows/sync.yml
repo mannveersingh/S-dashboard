@@ -9,6 +9,8 @@ on:
     inputs:
       backfill: {description: "Re-read everything modified since YYYY-MM-DD (first run: e.g. 2026-10-01)", required: false, default: ""}
       dry:      {description: "true = read Zoho only, write nothing", required: false, default: "false"}
+      modules:  {description: "only these modules, e.g. Leads (empty = all)", required: false, default: ""}
+      window_days: {description: "days per Zoho query (backfill)", required: false, default: "3"}
 
 concurrency:
   group: zoho-sync
@@ -17,7 +19,7 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 120
     env:
       ZOHO_CLIENT_ID: ${{ secrets.ZOHO_CLIENT_ID }}
       ZOHO_CLIENT_SECRET: ${{ secrets.ZOHO_CLIENT_SECRET }}
@@ -25,6 +27,7 @@ jobs:
       ZOHO_GRANT_CODE: ${{ secrets.ZOHO_GRANT_CODE }}
       SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://pjwuyoyaniobllmtulbh.supabase.co' }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      WINDOW_DAYS: ${{ inputs.window_days || '3' }}
       SYNC_SOURCE: ${{ github.event_name == 'schedule' && 'github-15min' || 'manual' }}
     steps:
       - uses: actions/checkout@v4
@@ -36,4 +39,5 @@ jobs:
           ARGS=""
           [ -n "${{ inputs.backfill }}" ] && ARGS="$ARGS --backfill ${{ inputs.backfill }}"
           [ "${{ inputs.dry }}" = "true" ] && ARGS="$ARGS --dry"
+          [ -n "${{ inputs.modules }}" ] && ARGS="$ARGS --modules ${{ inputs.modules }}"
           python -m workers.sync.sync $ARGS

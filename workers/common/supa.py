@@ -34,3 +34,9 @@ class Supa:
         r = requests.patch(f"{self.url}/{table}", headers={**self.h, "Prefer": "return=minimal"},
                            params={k: f"eq.{v}" for k, v in match.items()}, data=json.dumps(values, default=str), timeout=60)
         r.raise_for_status()
+
+    def rpc(self, fn, args):
+        r = requests.post(f"{self.url}/rpc/{fn}", headers=self.h, data=json.dumps(args, default=str), timeout=300)
+        if r.status_code >= 400:
+            raise RuntimeError(f"Supabase rpc {fn} {r.status_code}: {r.text[:300]}")
+        return r.json()
