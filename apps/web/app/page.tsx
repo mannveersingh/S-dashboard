@@ -14,7 +14,7 @@ type Ev = { id: number; at: string; label: string; staff_id: string | null; modu
 const ICON: Record<string, string> = { leads: "👤", calls: "📞", tasks: "✅", notes: "📝", deals: "💼" };
 
 export default function Overview() {
-  const d = useDash({ team: "Counselor" });
+  const d = useDash({ team: "Counselor", period: "month" });
   const { tick } = useLive();
   const ids = useMemo(() => new Set(d.shown.map((s) => s.id)), [d.shown]);
   const per = useMemo(() => totalsBy(d.days, (x) => x.staff_id), [d.days]);
