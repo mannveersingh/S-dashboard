@@ -15,12 +15,14 @@ export default function Attendance() {
     .then((data) => setAtt(Object.fromEntries(data.map((a: any) => [a.email + "|" + a.day, a])))).catch(() => {}); }, [d.range.from, d.range.to, tick]);
   const act = Object.fromEntries(d.days.map((x) => [x.staff_id + "|" + x.day, x.active_minutes]));
   const days = daysBetween(d.range.from, d.range.to).slice(-14);
+  const HIDE = new Set(["1126240000001327001"]);   // Mannveer Singh – not shown on attendance
+  const people = d.shown.filter((s) => !HIDE.has(s.id));
   return (<>
     <div className="top"><div><h1>Attendance & active time</h1><div className="sub">Top line: Zoho People check-in · bottom line: real working time in CRM</div></div><LiveBadge /></div>
     <Filters f={d.f} set={d.setF} />
     <div className="card tbl"><table>
       <thead><tr><th className="l">Team member</th>{days.map((x) => <th key={x}>{x.slice(5)}</th>)}</tr></thead>
-      <tbody>{d.shown.map((s) => <tr key={s.id}>
+      <tbody>{people.map((s) => <tr key={s.id}>
         <td className="l"><Link href={`/user?id=${s.id}`}><b>{s.full_name}</b></Link><div className="sub">{s.team} · {BRANCH_NAME[s.branch]}</div></td>
         {days.map((x) => { const a = att[s.email + "|" + x]; const m = Number(act[s.id + "|" + x] ?? 0);
           const cls = a?.status === "Present" ? "green" : a?.status ? "grey" : "";
