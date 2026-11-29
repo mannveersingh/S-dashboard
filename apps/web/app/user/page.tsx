@@ -8,6 +8,7 @@ import { Donut, CONTACT_COLORS } from "@/components/Charts";
 import { LiveBadge, useLive } from "@/components/Shell";
 import { useDash } from "@/components/useDash";
 import { supabase } from "@/lib/supabase";
+import Num from "@/components/Num";
 import { BRANCH_NAME, Mix, ZOHO, daysBetween, emptyTotals, loadMix, mins, pct, score, today, totalsBy, when } from "@/lib/data";
 
 export default function Page() { return <Suspense fallback={<div className="empty">Loading…</div>}><User /></Suspense>; }
@@ -81,12 +82,12 @@ function User() {
       <LiveBadge /></div>
     <div className="card hero" style={{ marginBottom: 14 }}>
       <div className="stat-row">
-        <div><span className="l">Leads assigned (all time)</span><b>{(a?.leads_owned ?? 0).toLocaleString()}</b></div>
-        <div><span className="l">Leads created (all time)</span><b>{(a?.leads_created ?? 0).toLocaleString()}</b></div>
-        <div><span className="l">Never contacted</span><b style={{ color: "#ffb4b4" }}>{(a?.owned_never_contacted ?? 0).toLocaleString()}</b></div>
-        <div><span className="l">Calls (all time)</span><b>{(a?.calls_total ?? 0).toLocaleString()}</b></div>
-        <div><span className="l">Notes (all time)</span><b>{(a?.notes_total ?? 0).toLocaleString()}</b></div>
-        <div><span className="l">Retained (all time)</span><b>{(a?.retained_total ?? 0).toLocaleString()}</b></div>
+        <div><span className="l">Leads assigned (all time)</span><b><Num v={a?.leads_owned ?? 0} /></b></div>
+        <div><span className="l">Leads created (all time)</span><b><Num v={a?.leads_created ?? 0} /></b></div>
+        <div><span className="l">Never contacted</span><b style={{ color: "#ffb4b4" }}><Num v={a?.owned_never_contacted ?? 0} /></b></div>
+        <div><span className="l">Calls (all time)</span><b><Num v={a?.calls_total ?? 0} /></b></div>
+        <div><span className="l">Notes (all time)</span><b><Num v={a?.notes_total ?? 0} /></b></div>
+        <div><span className="l">Retained (all time)</span><b><Num v={a?.retained_total ?? 0} /></b></div>
         <div><span className="l">Open / overdue tasks</span><b>{a?.open_tasks ?? 0} / <span style={{ color: "#ffb4b4" }}>{a?.overdue_tasks ?? 0}</span></b></div>
       </div>
     </div>
@@ -103,7 +104,7 @@ function User() {
       <div className="card"><h2>Day by day</h2>
         <ResponsiveContainer width="100%" height={240}><BarChart data={chart}><CartesianGrid stroke="#eee" vertical={false} />
           <XAxis dataKey="day" fontSize={11} /><YAxis fontSize={11} width={30} /><Tooltip /><Legend />
-          <Bar dataKey="Assigned" fill="#14171c" /><Bar dataKey="Created" fill="#1d4ed8" /><Bar dataKey="Calls" fill="#C8102E" /><Bar dataKey="Tasks" fill="#15803d" /><Bar dataKey="Notes" fill="#94a3b8" />
+          <Bar dataKey="Assigned" fill="#22d3ee" /><Bar dataKey="Created" fill="#a78bfa" /><Bar dataKey="Calls" fill="#ff2e4d" /><Bar dataKey="Tasks" fill="#34d399" /><Bar dataKey="Notes" fill="#64748b" />
         </BarChart></ResponsiveContainer></div>
       <div className="card"><h2>Their leads in this period</h2>
         <Donut data={mix.filter((m) => m.dim === "contact")} colors={CONTACT_COLORS} height={170} />
@@ -129,7 +130,7 @@ function User() {
   </>);
 }
 
-function K({ l, v, h }: { l: string; v: any; h?: string }) { return <div className="card kpi"><div className="l">{l}</div><div className="v">{v}</div>{h && <div className="h">{h}</div>}</div>; }
+function K({ l, v, h }: { l: string; v: any; h?: string }) { return <div className="card kpi"><div className="l">{l}</div><div className="v">{typeof v === "number" ? <Num v={v} /> : v}</div>{h && <div className="h">{h}</div>}</div>; }
 function List({ title, rows, cols }: { title: string; rows: any[]; cols: [string, (r: any) => any][] }) {
   return <div className="card"><h2>{title}</h2>{rows.length ? <div className="tbl" style={{ maxHeight: 360 }}><table>
     <thead><tr>{cols.map(([h]) => <th key={h} className="l">{h}</th>)}</tr></thead>

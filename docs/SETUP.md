@@ -34,3 +34,9 @@ Who can log in = table `admins` (Mannveer, Boota Sir (.ca and .com), Gurjot Sir,
 
 ## 6. Email reports from GitHub (later)
 `reports.yml` is manual-only so emails are not sent twice. To move from Claude.ai to GitHub: uncomment its schedule, set repo variable `TEST_MODE=0` when ready, and pause the Claude.ai scheduled tasks.
+
+## 7. Surrey AI (free)
+Supabase → Edge Functions → Secrets → add `GEMINI_API_KEY` (free key from https://aistudio.google.com/apikey).
+Optional other free providers (OpenAI-compatible): set `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`
+(e.g. Groq: `https://api.groq.com/openai/v1`, model `llama-3.3-70b-versatile`).
+The AI only gets READ-ONLY access through `ai_query` (role `ai_reader`; no secrets, no admin list, no writes).

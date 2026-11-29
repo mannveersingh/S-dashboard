@@ -1,17 +1,20 @@
 "use client";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
+import { AnimatePresence, motion } from "framer-motion";
 import { supabase } from "@/lib/supabase";
+import AiChat from "./AiChat";
 
 type Live = { tick: number; lastSync: string | null; connected: boolean };
 const LiveCtx = createContext<Live>({ tick: 0, lastSync: null, connected: false });
 export const useLive = () => useContext(LiveCtx);
 
-const NAV = [
-  ["/", "📊 Overview"], ["/leaderboard", "🏆 Leaderboard"], ["/leads", "👤 Leads"], ["/activity", "📞 Calls & tasks"],
-  ["/compare", "⚖️ Compare"], ["/branches", "🏢 Branches"], ["/teams", "👥 Teams & roles"],
-  ["/attendance", "🕘 Attendance"], ["/emails", "✉️ Emails sent"], ["/sync", "🔄 Sync status"],
+export const NAV: [string, string, string][] = [
+  ["/", "◉", "Overview"], ["/ai", "✦", "Ask AI"], ["/leaderboard", "🏆", "Leaderboard"], ["/leads", "👤", "Leads"],
+  ["/activity", "📞", "Calls & tasks"], ["/cases", "⚖️", "Cases & refusals"], ["/revenue", "💰", "Revenue"],
+  ["/compare", "⇄", "Compare"], ["/branches", "🏢", "Branches"], ["/teams", "👥", "Teams & roles"],
+  ["/attendance", "🕘", "Attendance"], ["/emails", "✉️", "Emails sent"], ["/sync", "⟳", "Sync status"],
 ];
 
 export default function Shell({ children }: { children: React.ReactNode }) {
@@ -19,6 +22,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<"loading" | "out" | "denied" | "ok">("loading");
   const [email, setEmail] = useState("");
   const [live, setLive] = useState<Live>({ tick: 0, lastSync: null, connected: false });
+  const [pal, setPal] = useState(false); const [ai, setAi] = useState(false);
   const t = useRef<any>(null);
 
   useEffect(() => {
@@ -47,12 +51,18 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "live_events" }, bump)
       .on("postgres_changes", { event: "*", schema: "public", table: "sync_runs" }, () => { loadSync(); bump(); })
       .subscribe((st) => setLive((l) => ({ ...l, connected: st === "SUBSCRIBED" })));
-    const poll = setInterval(bump, 120_000); // safety refresh every 2 min
-    return () => { supabase.removeChannel(ch); clearInterval(poll); };
+    const poll = setInterval(bump, 120_000);
+    const key = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPal((p) => !p); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j") { e.preventDefault(); setAi((p) => !p); }
+      if (e.key === "Escape") { setPal(false); setAi(false); }
+    };
+    window.addEventListener("keydown", key);
+    return () => { supabase.removeChannel(ch); clearInterval(poll); window.removeEventListener("keydown", key); };
   }, [state]);
 
   if (path === "/login") return <>{children}</>;
-  if (state === "loading") return <div className="empty">Loading…</div>;
+  if (state === "loading") return <div className="login"><div style={{ textAlign: "center" }}><div className="typing" style={{ justifyContent: "center" }}><i /><i /><i /></div><p className="sub">Loading dashboard…</p></div></div>;
   if (state === "out") return null;
   if (state === "denied") return (
     <div className="login"><div className="card">
@@ -64,19 +74,49 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     <LiveCtx.Provider value={live}>
       <div className="shell">
         <nav className="side">
-          <div className="brand"><img src="/logo.png" alt="" /><div><b>Surrey Immigration</b><span>Team dashboard</span></div></div>
-          {NAV.map(([h, l]) => <Link key={h} href={h} className={path === h ? "on" : ""}>{l}</Link>)}
-          <div className="foot">{email}<br /><a href="#" onClick={(e) => { e.preventDefault(); supabase.auth.signOut(); }}>Sign out</a></div>
+          <div className="brand"><img src="/logo.png" alt="" /><div><b>SURREY</b><span>Command center</span></div></div>
+          <div className="kbd" onClick={() => setPal(true)}><span>🔎 Search…</span><span>Ctrl K</span></div>
+          {NAV.map(([h, i, l]) => <Link key={h} href={h} className={path === h ? "on" : ""}>
+            {path === h && <motion.span layoutId="nav" className="nav-bg" transition={{ type: "spring", stiffness: 380, damping: 32 }} />}
+            <span style={{ width: 20, textAlign: "center" }}>{i}</span>{l}</Link>)}
+          <div className="foot">{email}<br /><a href="#" style={{ padding: 0, display: "inline" }} onClick={(e) => { e.preventDefault(); supabase.auth.signOut(); }}>Sign out</a></div>
         </nav>
         <main className="main">{children}</main>
       </div>
+      {path !== "/ai" && <motion.button className="ai-orb" onClick={() => setAi(!ai)} whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.92 }} title="Ask Surrey AI (Ctrl J)"><span>✦</span></motion.button>}
+      <AnimatePresence>{ai && path !== "/ai" && <motion.div className="ai-panel" initial={{ opacity: 0, y: 30, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 30, scale: 0.95 }} transition={{ type: "spring", stiffness: 300, damping: 28 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "14px 16px", borderBottom: "1px solid var(--line)" }}>
+          <b style={{ fontFamily: "Space Grotesk" }}>✦ Surrey AI</b><span><Link href="/ai" className="sub" onClick={() => setAi(false)}>Full screen ↗</Link> <button className="btn ghost" onClick={() => setAi(false)}>✕</button></span></div>
+        <AiChat context={`page ${path}`} /></motion.div>}</AnimatePresence>
+      <AnimatePresence>{pal && <Palette onClose={() => setPal(false)} go={(h) => { setPal(false); router.push(h); }} />}</AnimatePresence>
     </LiveCtx.Provider>
   );
+}
+
+function Palette({ onClose, go }: { onClose: () => void; go: (h: string) => void }) {
+  const [q, setQ] = useState(""); const [i, setI] = useState(0); const [people, setPeople] = useState<{ id: string; full_name: string; team: string }[]>([]);
+  useEffect(() => { supabase.from("staff").select("id,full_name,team").eq("status", "active").order("full_name").then(({ data }) => setPeople((data ?? []) as any)); }, []);
+  const items = useMemo(() => {
+    const s = q.toLowerCase();
+    const pages = NAV.map(([h, ic, l]) => ({ h, label: `${ic}  ${l}`, hint: "page" }));
+    const ppl = people.map((p) => ({ h: `/user?id=${p.id}`, label: `👤  ${p.full_name}`, hint: p.team }));
+    const ask = s ? [{ h: `/ai?q=${encodeURIComponent(q)}`, label: `✦  Ask AI: “${q}”`, hint: "AI" }] : [];
+    return [...[...pages, ...ppl].filter((x) => x.label.toLowerCase().includes(s)), ...ask].slice(0, 12);
+  }, [q, people]);
+  return (
+    <motion.div className="overlay" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+      <motion.div className="palette" onClick={(e) => e.stopPropagation()} initial={{ y: -20, scale: 0.97 }} animate={{ y: 0, scale: 1 }} exit={{ y: -20, scale: 0.97 }}>
+        <input autoFocus placeholder="Jump to a page or person, or ask the AI…" value={q} onChange={(e) => { setQ(e.target.value); setI(0); }}
+          onKeyDown={(e) => { if (e.key === "ArrowDown") setI((x) => Math.min(x + 1, items.length - 1)); if (e.key === "ArrowUp") setI((x) => Math.max(x - 1, 0)); if (e.key === "Enter" && items[i]) go(items[i].h); }} />
+        <div style={{ maxHeight: 420, overflow: "auto", padding: "6px 0" }}>{items.map((x, k) =>
+          <div key={x.h} className={"item" + (k === i ? " on" : "")} onMouseEnter={() => setI(k)} onClick={() => go(x.h)}><span>{x.label}</span><span className="sub">{x.hint}</span></div>)}</div>
+      </motion.div>
+    </motion.div>);
 }
 
 export function LiveBadge() {
   const { connected, lastSync } = useLive();
   const ago = lastSync ? Math.round((Date.now() - new Date(lastSync).getTime()) / 60000) : null;
-  return <span className="live"><i className={"dot" + (connected ? "" : " off")} />{connected ? "Live" : "Connecting"}
-    {ago !== null && <span className="muted">· full sync {ago < 1 ? "just now" : `${ago} min ago`}</span>}</span>;
+  return <span className="live"><i className={"dot" + (connected ? "" : " off")} />{connected ? "LIVE" : "Connecting"}
+    {ago !== null && <span className="muted">· synced {ago < 1 ? "just now" : `${ago} min ago`}</span>}</span>;
 }

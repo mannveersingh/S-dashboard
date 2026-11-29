@@ -8,6 +8,8 @@ import { Donut, Heatmap, CONTACT_COLORS } from "@/components/Charts";
 import { LiveBadge, useLive } from "@/components/Shell";
 import { useDash } from "@/components/useDash";
 import { supabase } from "@/lib/supabase";
+import Num from "@/components/Num";
+import { CaseRow, loadCases, money } from "@/lib/data";
 import { BRANCH_NAME, Day, Mix, addDays, daysBetween, loadDays, loadHourly, loadMix, mins, pct, today, totalsBy, emptyTotals } from "@/lib/data";
 
 type Ev = { id: number; at: string; label: string; staff_id: string | null; module: string };
@@ -44,6 +46,11 @@ export default function Overview() {
   const heatRows = d.shown.map((s) => ({ name: s.full_name, href: `/user?id=${s.id}`, cells: Object.fromEntries(hourly.filter((h) => h.staff_id === s.id).map((h) => [h.hour, h.n])) }))
     .filter((r) => Object.keys(r.cells).length).sort((a, b) => Object.values(b.cells).reduce((x, y) => x + y, 0) - Object.values(a.cells).reduce((x, y) => x + y, 0));
 
+  const [cases, setCases] = useState<CaseRow[]>([]);
+  useEffect(() => { loadCases(d.range.from, d.range.to).then(setCases).catch(() => {}); }, [d.range.from, d.range.to, tick]);
+  const oc = Object.fromEntries(cases.filter((x) => x.dim === "outcome").map((x) => [x.k1, x.deals]));
+  const inr = cases.find((x) => x.dim === "currency" && x.k1 === "Indian Rupee");
+  const refRate = (oc.Approved ?? 0) + (oc.Refused ?? 0) ? Math.round(((oc.Refused ?? 0) / ((oc.Approved ?? 0) + (oc.Refused ?? 0))) * 100) : null;
   const [feed, setFeed] = useState<Ev[]>([]);
   useEffect(() => { supabase.from("live_events").select("*").order("at", { ascending: false }).limit(50).then(({ data }) => setFeed((data ?? []) as Ev[])); }, [tick]);
 
@@ -57,11 +64,11 @@ export default function Overview() {
     {d.err && <div className="card bad" style={{ marginBottom: 14 }}>{d.err}</div>}
     <div className="card hero" style={{ marginBottom: 14 }}>
       <div className="stat-row">
-        <div><span className="l">All-time leads assigned</span><b>{at.owned.toLocaleString()}</b></div>
-        <div><span className="l">All-time leads created</span><b>{at.created.toLocaleString()}</b></div>
-        <div><span className="l">Never contacted (all time)</span><b style={{ color: "#ffb4b4" }}>{at.never.toLocaleString()}</b></div>
-        <div><span className="l">Open tasks now</span><b>{at.open.toLocaleString()}</b></div>
-        <div><span className="l">People shown</span><b>{d.shown.length}</b></div>
+        <div><span className="l">All-time leads assigned</span><b><Num v={at.owned} /></b></div>
+        <div><span className="l">All-time leads created</span><b><Num v={at.created} /></b></div>
+        <div><span className="l">Never contacted (all time)</span><b style={{ color: "#ffb4b4" }}><Num v={at.never} /></b></div>
+        <div><span className="l">Open tasks now</span><b><Num v={at.open} /></b></div>
+        <div><span className="l">People shown</span><b><Num v={d.shown.length} /></b></div>
       </div>
     </div>
     <div className="grid k6" style={{ marginBottom: 14 }}>
@@ -72,20 +79,26 @@ export default function Overview() {
       <Kpi l="Tasks completed" v={all.tasks_completed} h={`${all.tasks_created} tasks created`} />
       <Kpi l="Clients retained" v={all.retained} h={`${all.deals_created} new deals`} tone="good" />
     </div>
+    <div className="grid c4" style={{ marginBottom: 14 }}>
+      <Link href="/revenue"><div className="card kpi"><div className="l">💰 Collected (INR, period)</div><div className="v good"><Num v={inr?.collected ?? 0} fmt={(n) => money(n)} /></div><div className="h">of {money(inr?.booked ?? 0)} booked · other currencies on Revenue</div></div></Link>
+      <Link href="/cases"><div className="card kpi"><div className="l">✔ Approved / ✖ Refused</div><div className="v"><Num v={oc.Approved ?? 0} /> <span className="muted">/</span> <span className="bad"><Num v={oc.Refused ?? 0} /></span></div><div className="h">refusal rate {refRate ?? "–"}%</div></div></Link>
+      <Link href="/cases"><div className="card kpi"><div className="l">⏸ Cases on hold</div><div className="v" style={{ color: "var(--amber)" }}><Num v={oc["On hold"] ?? 0} /></div><div className="h">{oc["In progress"] ?? 0} in progress</div></div></Link>
+      <Link href="/ai"><div className="card kpi" style={{ borderColor: "rgba(34,211,238,.35)" }}><div className="l">✦ Ask Surrey AI</div><div className="v" style={{ fontSize: 17, lineHeight: 1.3 }}>“Who needs help this week?”</div><div className="h">Ctrl + J anywhere</div></div></Link>
+    </div>
     <div className="grid c2" style={{ marginBottom: 14 }}>
       <div className="card"><h2>Daily trend {single && <span className="sub">(last 30 days)</span>}</h2>
         <ResponsiveContainer width="100%" height={260}><AreaChart data={trendRows}>
-          <defs>{[["a", "#14171c"], ["c", "#C8102E"], ["g", "#15803d"]].map(([k, c]) =>
+          <defs>{[["a", "#22d3ee"], ["c", "#ff2e4d"], ["g", "#34d399"]].map(([k, c]) =>
             <linearGradient key={k} id={k} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={c} stopOpacity={0.25} /><stop offset="100%" stopColor={c} stopOpacity={0} /></linearGradient>)}</defs>
           <CartesianGrid stroke="#eee" vertical={false} /><XAxis dataKey="day" fontSize={11} /><YAxis fontSize={11} width={34} /><Tooltip /><Legend />
-          <Area dataKey="Assigned" stroke="#14171c" fill="url(#a)" strokeWidth={2} /><Area dataKey="≤24h" stroke="#15803d" fill="url(#g)" strokeWidth={2} />
-          <Area dataKey="Calls" stroke="#C8102E" fill="url(#c)" strokeWidth={2} /><Area dataKey="Created" stroke="#1d4ed8" fill="none" strokeDasharray="4 3" strokeWidth={2} />
+          <Area dataKey="Assigned" stroke="#22d3ee" fill="url(#a)" strokeWidth={2} /><Area dataKey="≤24h" stroke="#34d399" fill="url(#g)" strokeWidth={2} />
+          <Area dataKey="Calls" stroke="#ff2e4d" fill="url(#c)" strokeWidth={2} /><Area dataKey="Created" stroke="#a78bfa" fill="none" strokeDasharray="4 3" strokeWidth={2} />
         </AreaChart></ResponsiveContainer></div>
       <div className="card"><h2>By branch</h2>
         <ResponsiveContainer width="100%" height={260}><BarChart data={byBranch}>
           <CartesianGrid stroke="#eee" vertical={false} /><XAxis dataKey="name" fontSize={11} /><YAxis fontSize={11} width={34} /><Tooltip /><Legend />
-          <Bar dataKey="Assigned" fill="#14171c" radius={[4, 4, 0, 0]} /><Bar dataKey="Created" fill="#1d4ed8" radius={[4, 4, 0, 0]} />
-          <Bar dataKey="Calls" fill="#C8102E" radius={[4, 4, 0, 0]} /><Bar dataKey="Retained" fill="#15803d" radius={[4, 4, 0, 0]} />
+          <Bar dataKey="Assigned" fill="#22d3ee" radius={[4, 4, 0, 0]} /><Bar dataKey="Created" fill="#a78bfa" radius={[4, 4, 0, 0]} />
+          <Bar dataKey="Calls" fill="#ff2e4d" radius={[4, 4, 0, 0]} /><Bar dataKey="Retained" fill="#34d399" radius={[4, 4, 0, 0]} />
         </BarChart></ResponsiveContainer></div>
     </div>
     <div className="grid c3" style={{ marginBottom: 14 }}>
@@ -119,6 +132,6 @@ export default function Overview() {
 }
 
 function Kpi({ l, v, h, tone, href }: { l: string; v: number | string; h?: string; tone?: "good" | "bad"; href?: string }) {
-  const body = <div className="card kpi"><div className="l">{l}</div><div className={"v " + (tone ?? "")}>{typeof v === "number" ? v.toLocaleString() : v}</div>{h && <div className="h">{h}</div>}</div>;
+  const body = <div className="card kpi"><div className="l">{l}</div><div className={"v " + (tone ?? "")}>{typeof v === "number" ? <Num v={v} /> : v}</div>{h && <div className="h">{h}</div>}</div>;
   return href ? <Link href={href}>{body}</Link> : body;
 }
