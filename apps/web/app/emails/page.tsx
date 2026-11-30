@@ -19,7 +19,7 @@ function Emails() {
     <div className="filters"><select value={kind} onChange={(e) => setKind(e.target.value)}><option value="">All types</option>
       {["staff_daily", "reminder_3pm", "branch", "boss", "preview"].map((k) => <option key={k}>{k}</option>)}</select></div>
     <div className="grid c2">
-      <div className="card tbl"><table><thead><tr><th className="l">Sent</th><th className="l">To</th><th className="l">Subject</th></tr></thead>
+      <div className="card tbl"><table className="etable"><thead><tr><th className="l">Sent</th><th className="l">To</th><th className="l">Subject</th></tr></thead>
         <tbody>{rows.map((r) => <tr key={r.id} onClick={() => router.push(`/emails?id=${r.id}`)} style={{ cursor: "pointer" }}>
           <td className="l">{new Date(r.sent_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
           <td className="l">{names[r.staff_id] ?? r.to_addr}{r.test_mode && <span className="pill amber" style={{ marginLeft: 6 }}>test</span>}</td>
