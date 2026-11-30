@@ -10,7 +10,7 @@ export function Donut({ data, height = 200, colors }: { data: { label: string; n
   if (rest) shown.push({ label: "Other", n: rest });
   if (!total) return <div className="empty">No leads</div>;
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "160px 1fr", gap: 12, alignItems: "center" }}>
+    <div className="donut">
       <div style={{ position: "relative", height }}>
         <ResponsiveContainer width="100%" height="100%"><PieChart>
           <Pie data={shown} dataKey="n" nameKey="label" innerRadius="64%" outerRadius="95%" stroke="none" paddingAngle={2} cornerRadius={4} animationDuration={1200}>

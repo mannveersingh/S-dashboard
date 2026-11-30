@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { supabase } from "@/lib/supabase";
 import AiChat from "./AiChat";
-import { LayoutDashboard, Sparkles, Trophy, Users, PhoneCall, Scale, Wallet, GitCompare, Building2, UsersRound, Clock3, Mail, RefreshCw, Search } from "lucide-react";
+import { LayoutDashboard, Sparkles, Trophy, Users, PhoneCall, Scale, Wallet, GitCompare, Building2, UsersRound, Clock3, Mail, RefreshCw, Search, Menu, X } from "lucide-react";
 const ICONS: Record<string, any> = { "/": LayoutDashboard, "/ai": Sparkles, "/leaderboard": Trophy, "/leads": Users, "/activity": PhoneCall, "/cases": Scale,
   "/revenue": Wallet, "/compare": GitCompare, "/branches": Building2, "/teams": UsersRound, "/attendance": Clock3, "/emails": Mail, "/sync": RefreshCw };
 
@@ -25,7 +25,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<"loading" | "out" | "denied" | "ok">("loading");
   const [email, setEmail] = useState("");
   const [live, setLive] = useState<Live>({ tick: 0, lastSync: null, connected: false });
-  const [pal, setPal] = useState(false); const [ai, setAi] = useState(false);
+  const [pal, setPal] = useState(false); const [ai, setAi] = useState(false); const [menu, setMenu] = useState(false);
+  useEffect(() => { setMenu(false); }, [path]);
+  useEffect(() => { document.body.style.overflow = menu ? "hidden" : ""; }, [menu]);
   const t = useRef<any>(null);
 
   useEffect(() => {
@@ -58,7 +60,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPal((p) => !p); }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j") { e.preventDefault(); setAi((p) => !p); }
-      if (e.key === "Escape") { setPal(false); setAi(false); }
+      if (e.key === "Escape") { setPal(false); setAi(false); setMenu(false); }
     };
     window.addEventListener("keydown", key);
     return () => { supabase.removeChannel(ch); clearInterval(poll); window.removeEventListener("keydown", key); };
@@ -75,8 +77,15 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <LiveCtx.Provider value={live}>
+      <header className="mbar">
+        <button className="ib" aria-label="Open menu" onClick={() => setMenu(true)}><Menu size={20} /></button>
+        <Link href="/" className="mbrand"><img src="/logo.png" alt="" /><b>{NAV.find(([h]) => h === path)?.[2] ?? "Surrey"}</b></Link>
+        <button className="ib" aria-label="Search" onClick={() => setPal(true)}><Search size={19} /></button>
+      </header>
+      {menu && <div className="scrim" onClick={() => setMenu(false)} />}
       <div className="shell">
-        <nav className="side">
+        <nav className={"side" + (menu ? " open" : "")}>
+          <button className="ib side-x" aria-label="Close menu" onClick={() => setMenu(false)}><X size={20} /></button>
           <div className="brand"><img src="/logo.png" alt="" /><div><b>Surrey Immigration</b><span>Team performance</span></div></div>
           <div className="kbd" onClick={() => setPal(true)}><span style={{ display: "flex", gap: 7, alignItems: "center" }}><Search size={14} /> Search…</span><span>Ctrl K</span></div>
           {NAV.map(([h, , l]) => { const I = ICONS[h]; return <Link key={h} href={h} className={path === h ? "on" : ""}>
