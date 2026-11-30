@@ -163,6 +163,69 @@ def multi_app_time(t):
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;border:1px solid {LINE};border-radius:8px;border-collapse:separate;overflow:hidden;">{tr}</table>
 <p style="margin:8px 0 0;font-size:11px;color:{GREY};line-height:1.5;">Zoho apps do not share login or screen time, so this is measured from the work you saved: CRM updates, notes, calls and deals, and Zoho Sign agreements sent. Time spent only reading is not counted. Document names are never included.</p>'''
 
+# ---------------------------------------------------------------- PERSONAL TOUCH (added 30 Nov 2026)
+import datetime as _dt
+SIGN_NAME = "Mannveer Singh"
+SIGN_TITLE = "CRM Administration"   # designation shown under the name
+# (month, day, India?, Canada?, emoji, name, wish)  dates checked 30 Nov 2026; lunar dates are provisional
+FEST = {
+ "2026-12-25":("🎄","Christmas","Merry Christmas! Wishing you and your family peace and joy."),
+ "2027-01-01":("🎉","New Year","Happy New Year! Let's make 2027 our best year yet."),
+ "2027-01-13":("🔥","Lohri","Happy Lohri! May the bonfire bring warmth and success to your home."),
+ "2027-01-14":("🪁","Makar Sankranti","Happy Makar Sankranti!"),
+ "2027-01-15":("🙏","Guru Gobind Singh Ji Gurpurab","Warm wishes on Guru Gobind Singh Ji's Gurpurab."),
+ "2027-01-26":("🇮🇳","Republic Day","Happy Republic Day!"),
+ "2027-02-15":("🍁","Family Day (BC)","Happy Family Day! Enjoy the time with your loved ones."),
+ "2027-03-22":("🎨","Holi","Happy Holi! Wishing you a colourful and joyful day."),
+ "2027-03-26":("✝️","Good Friday","Wishing you a peaceful Good Friday."),
+ "2027-04-14":("🌾","Vaisakhi","Happy Vaisakhi! May this harvest season bring growth for all of us."),
+ "2027-05-24":("🍁","Victoria Day","Happy Victoria Day!"),
+ "2027-07-01":("🇨🇦","Canada Day","Happy Canada Day!"),
+ "2027-08-02":("🍁","BC Day","Happy BC Day!"),
+ "2027-08-15":("🇮🇳","Independence Day","Happy Independence Day!"),
+ "2027-08-17":("🪢","Raksha Bandhan","Happy Raksha Bandhan!"),
+ "2027-09-06":("🍁","Labour Day","Happy Labour Day!"),
+ "2027-10-09":("🏹","Dussehra","Happy Dussehra! May good always win."),
+ "2027-10-11":("🦃","Thanksgiving","Happy Thanksgiving! Thank you for your hard work."),
+ "2027-10-29":("🪔","Diwali & Bandi Chhor Divas","Happy Diwali and Bandi Chhor Divas! Wishing you light, happiness and prosperity."),
+ "2027-11-14":("🙏","Guru Nanak Dev Ji Gurpurab","Warm wishes on Guru Nanak Dev Ji's Gurpurab."),
+ "2027-12-25":("🎄","Christmas","Merry Christmas! Wishing you and your family peace and joy."),
+}
+def occasion(send_date, birthday=None, joined=None):
+    """Return (emoji,title,text) for today or tomorrow, else None. Dates ISO yyyy-mm-dd."""
+    if not send_date: return None
+    d=_dt.date.fromisoformat(send_date)
+    if birthday and birthday[5:]==send_date[5:]: return ("🎂","Happy Birthday","Wishing you a wonderful birthday and a great year ahead from all of us at Surrey Immigration.")
+    if joined and joined[5:]==send_date[5:] and joined[:4]<send_date[:4]:
+        n=int(send_date[:4])-int(joined[:4]); return ("🏅",f"{n} year{'s' if n>1 else ''} with Surrey",f"Happy work anniversary! Thank you for {n} year{'s' if n>1 else ''} of hard work with us.")
+    if send_date in FEST: return FEST[send_date]
+    t=(d+_dt.timedelta(days=1)).isoformat()
+    if t in FEST: e,n,w=FEST[t]; return (e,f"{n} tomorrow",w)
+    return None
+
+MOOD_LINE = {
+ "great":  "Excellent work yesterday. You were one of the strongest on the team. Keep this standard every day.",
+ "steady": "Good, steady work yesterday. Here is your summary and where to focus today.",
+ "support":"Yesterday was not your best day, but you are on the right track. Clear the items below first and today will be better.",
+ "strict": "Your work yesterday was not acceptable. The items below were not done. They must be completed today, without excuses.",
+}
+def pick_mood(d):
+    """great | steady | support | strict. Override with d['mood']."""
+    if d.get("mood"): return d["mood"]
+    k=d["kpis"]; lvl=d.get("warning_level",0); st=d.get("status","rem")
+    if d.get("grace"): return "support"
+    active = (k.get("calls_made",0)+k.get("notes",0)+k.get("calls_scheduled",0))
+    if st=="warn" or lvl>=1 or active==0: return "strict"
+    if st=="ok" and d.get("above_team_avg"): return "great"
+    if st=="ok": return "steady"
+    return "support"
+
+def occasion_box(o, strict=False):
+    e,t,w=o
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFF8E6;border:1px solid #F3D9A4;border-radius:10px;margin:0 0 16px;">'
+            f'<tr><td style="padding:12px 16px;font-size:14px;line-height:1.6;"><span style="font-size:22px;vertical-align:middle;">{e}</span> '
+            f'<b style="color:#8A0F17;">{t}</b><br><span style="color:#374151;">{w}</span></td></tr></table>')
+
 # ---------------------------------------------------------------- STAFF
 def staff_email(d):
     k = d["kpis"]; lvl = d.get("warning_level",0); status = d.get("status","rem")  # ok | rem | warn
@@ -182,7 +245,39 @@ def staff_email(d):
         lab = "REMINDER" if lvl==0 else LEVEL_TXT[lvl]
         kind = "rem" if lvl==0 else ("final" if lvl==4 else "w")
         box = alert(f'{badge(lab,kind)} &nbsp;<b>Warning level: {lvl} of 4</b><br>{d.get("status_text","")}')
-    body += section(f'<p style="margin:0 0 14px;">Hi <b>{E(d["first_name"])}</b>,</p><p style="margin:0 0 16px;">{intro}</p>{box}')
+    mood = pick_mood(d); strict = mood=="strict"
+    if not intro: intro = MOOD_LINE[mood]
+    occ = occasion(d.get("send_date"), d.get("birthday"), d.get("joined"))
+    greet = f'<b>{E(d["first_name"])}</b>,' if strict else f'Hi <b>{E(d["first_name"])}</b>,'
+    wb = d.get("welcome_back")
+    if wb:
+        greet = f'Welcome back, <b>{E(d["first_name"])}</b>!'
+        intro = f'You were away {E(wb.get("away",""))}. Here is what came in while you were away and where to start.'
+    body += section((occasion_box(occ) if occ else "") + f'<p style="margin:0 0 14px;">{greet}</p><p style="margin:0 0 16px;">{intro}</p>{box}')
+    if wb and wb.get("came_in"):
+        body += section(h("📥 While you were away") + numbered(wb["came_in"]))
+    if d.get("week"):
+        w=d["week"]
+        rows="".join(f'<tr style="background:{SOFT if i%2 else "#fff"};"><td style="padding:8px 10px;border-bottom:1px solid {LINE};font-weight:600;">{E(r["day"])}</td><td align="center" style="padding:8px;border-bottom:1px solid {LINE};">{r["leads"]}</td><td align="center" style="padding:8px;border-bottom:1px solid {LINE};">{r["calls"]}</td><td align="center" style="padding:8px;border-bottom:1px solid {LINE};">{r["notes"]}</td><td align="center" style="padding:8px;border-bottom:1px solid {LINE};">{r["retained"]}</td></tr>' for i,r in enumerate(w["days"]))
+        tot=w["totals"]
+        rows+=f'<tr style="background:{PINK};font-weight:800;"><td style="padding:9px 10px;">Week total</td><td align="center">{tot["leads"]}</td><td align="center">{tot["calls"]}</td><td align="center">{tot["notes"]}</td><td align="center">{tot["retained"]}</td></tr>'
+        tbl=f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="tbl" style="font-size:13px;border:1px solid {LINE};border-radius:8px;border-collapse:separate;overflow:hidden;"><tr style="{GRAD}color:#fff;"><td style="padding:9px 10px;font-weight:700;">Day</td><td align="center" style="font-weight:700;">Leads</td><td align="center" style="font-weight:700;">Calls</td><td align="center" style="font-weight:700;">Notes</td><td align="center" style="font-weight:700;">Retained</td></tr>{rows}</table>'
+        body += section(h(f"📅 Your week · {E(w.get('label',''))}") + tbl + (f'<p style="margin:10px 0 0;font-size:13px;">{w["verdict"]}</p>' if w.get("verdict") else ""))
+    pr = d.get("progress") or {}
+    chips=[]
+    if pr.get("clean_streak",0)>=2 and not strict: chips.append(f'🔥 <b>{pr["clean_streak"]} clean days in a row</b>')
+    if pr.get("best_week") and not strict: chips.append('🏆 <b>Your best week this month</b>')
+    if pr.get("my_mtd") is not None and pr.get("target"):
+        share=round(100*pr["my_mtd"]/pr["target"]) if pr["target"] else 0
+        chips.append(f'🎯 You have retained <b>{pr["my_mtd"]}</b> this month = <b>{share}%</b> of the {E(pr.get("branch",""))} target ({pr["target"]})')
+    if pr.get("note"): chips.append(pr["note"])
+    if chips:
+        body += section(h("📈 Your progress", GREEN if not strict else DEEP) + "<br>".join(chips))
+    CF = d.get("call_first") or []
+    if CF:
+        rows=[(c["name"], c.get("why",""), CRM_BASE+c.get("module","Leads")+"/"+c["id"]) for c in CF[:3]]
+        bt = f'<p style="margin:10px 0 0;font-size:13px;">⏰ <b>Best time to call:</b> {E(d["best_time"])}</p>' if d.get("best_time") else ""
+        body += section(h("🎯 Call these 3 first today") + link_table(("Lead","Why first"), rows) + bt)
     t = d["time"]
     if t.get("apps"):
         body += section(h("⏱ Your time across Zoho apps") + multi_app_time(t))
@@ -222,7 +317,7 @@ def staff_email(d):
         body += section(h(f"⏰ Overdue items ({len(O)})", RED) + link_table(("Item","Due"), rows))
     body += section(h("ℹ️ How warnings work") + f'<p style="margin:0;font-size:13px;color:#374151;">A warning is issued only for a <b>serious miss</b>: a lead with no call, note or scheduled call after <b>24 hours</b>, or a task or call more than <b>2 days overdue</b>. Repeating serious misses after being told moves you up the scale:</p>' + ladder(lvl if lvl else None))
     body += section(f'<table role="presentation" cellpadding="0" cellspacing="0" align="center"><tr><td class="btn" style="{GRAD}border-radius:8px;"><a href="{CRM_BASE}Leads" style="display:inline-block;padding:13px 28px;color:#fff;font-weight:700;font-size:14px;text-decoration:none;{FONT}">Open my leads in Zoho CRM</a></td></tr></table>', "18px 28px")
-    body += section(f'<p style="margin:0;font-size:13px;color:#374151;">If anything here is wrong (for example, you called from your phone but didn\'t log it), reply to this email today and it will be corrected.</p><p style="margin:16px 0 22px;font-size:13px;">Regards,<br><b>Mannveer Singh</b><br><span style="color:{GREY};">CRM Administration · Surrey Immigration Consultancy</span></p>', "6px 28px 4px")
+    body += section(f'<p style="margin:0;font-size:13px;color:#374151;">If anything here is wrong (for example, you called from your phone but didn\'t log it), reply to this email today and it will be corrected.</p><p style="margin:16px 0 6px;font-size:13px;font-style:italic;color:#374151;">{d.get("signoff") or ""}</p><p style="margin:10px 0 22px;font-size:13px;">Regards,<br><b>{SIGN_NAME}</b><br><span style="color:{GREY};">{SIGN_TITLE} · Surrey Immigration Consultancy</span></p>', "6px 28px 4px")
     return shell("Daily CRM Activity Report", f'{E(d["full_name"])} · {E(d["date_label"])}', body)
 
 # ---------------------------------------------------------------- BOSS

@@ -3,7 +3,7 @@ Credentials come from environment variables (GitHub Secrets):
   ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET, ZOHO_REFRESH_TOKEN
 Scopes needed on the Self Client:
   ZohoCRM.coql.READ,ZohoCRM.modules.READ,ZohoCRM.users.READ,
-  ZohoPeople.attendance.READ,ZohoSign.documents.READ,ZohoMail.messages.CREATE
+  ZohoPeople.attendance.READ,ZohoSign.documents.READ,ZohoMail.messages.CREATE,ZohoMail.messages.READ
 """
 import os, time, json, requests
 

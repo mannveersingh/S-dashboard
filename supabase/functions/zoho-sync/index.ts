@@ -48,6 +48,18 @@ const MODULES: Record<string, { table: string; fields: string; map: (r: any) => 
 
 // ---------- Zoho auth (access token cached in app_secrets so we stay far under Zoho's token limits)
 const secrets = async () => Object.fromEntries(((await sb.from("app_secrets").select("name,value")).data ?? []).map((r: any) => [r.name, r.value]));
+// One-time swap: a fresh grant code (with new scopes) put in app_secrets.zoho_grant_code becomes the new refresh token.
+async function swapGrant(s: Record<string, string>) {
+  if (!s.zoho_grant_code) return s;
+  const u = new URL("https://accounts.zoho.in/oauth/v2/token");
+  u.search = new URLSearchParams({ code: s.zoho_grant_code, client_id: s.zoho_client_id, client_secret: s.zoho_client_secret, grant_type: "authorization_code" }).toString();
+  const j = await (await fetch(u, { method: "POST" })).json();
+  await sb.from("app_secrets").delete().eq("name", "zoho_grant_code");
+  if (!j.refresh_token) throw new Error("Grant code swap failed: " + JSON.stringify(j).slice(0, 200));
+  const expires = String(Date.now() + (j.expires_in ?? 3600) * 1000);
+  await sb.from("app_secrets").upsert([{ name: "zoho_refresh_token", value: j.refresh_token }, { name: "zoho_access_token", value: j.access_token }, { name: "zoho_access_expires", value: expires }]);
+  return { ...s, zoho_refresh_token: j.refresh_token, zoho_access_token: j.access_token, zoho_access_expires: expires, zoho_grant_code: "" };
+}
 async function token(s: Record<string, string>) {
   const exp = Number(s.zoho_access_expires ?? 0);
   if (s.zoho_access_token && Date.now() < exp - 120_000) return s.zoho_access_token;
@@ -156,6 +168,48 @@ async function syncAttendance(tok: string, from: Date, to: Date) {
   return total;
 }
 
+// ---------- Sent report emails (Zoho Mail Sent folder -> email_log). Read-only on Zoho Mail.
+const MAIL = "https://mail.zoho.in/api/accounts/4729951000000002002";
+const SENT_FOLDER = "4729951000000002022";
+const unesc = (x: string) => String(x ?? "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+const addrs = (x: string) => (unesc(x).match(/[\w.+-]+@[\w.-]+/g) ?? []).map((a) => a.toLowerCase());
+function kindOf(subj: string): string | null {
+  if (/^(re|fwd?):/i.test(subj)) return null;
+  if (/\[TEST|preview/i.test(subj)) return "preview";
+  if (/Pending Activities/i.test(subj)) return "reminder_3pm";
+  if (/Branch Manager Daily Report/i.test(subj)) return "branch";
+  if (/Daily Sales Team CRM Report/i.test(subj)) return "boss";
+  if (/Daily CRM Report|Your Week/i.test(subj)) return "staff_daily";
+  return null;
+}
+async function syncEmails(tok: string, maxContent = 40) {
+  const h = { Authorization: `Zoho-oauthtoken ${tok}` };
+  const r = await fetch(`${MAIL}/messages/view?folderId=${SENT_FOLDER}&limit=200&start=1&fields=messageId,subject,toAddress,ccAddress,sentDateInGMT,receivedTime`, { headers: h });
+  const j = await r.json();
+  if (!r.ok || !Array.isArray(j.data)) throw new Error("Zoho Mail read failed (needs ZohoMail.messages.READ): " + JSON.stringify(j).slice(0, 160));
+  const msgs = j.data.filter((m: any) => kindOf(unesc(m.subject)));
+  if (!msgs.length) return 0;
+  const ids = msgs.map((m: any) => String(m.messageId));
+  const have = new Set(((await sb.from("email_log").select("message_id").in("message_id", ids)).data ?? []).map((x: any) => x.message_id));
+  const staff = Object.fromEntries(((await sb.from("staff").select("id,email")).data ?? []).filter((x: any) => x.email).map((x: any) => [x.email.toLowerCase(), x.id]));
+  let n = 0;
+  for (const m of msgs) {
+    const mid = String(m.messageId);
+    if (have.has(mid) || n >= maxContent) continue;
+    const subject = unesc(m.subject); const to = addrs(m.toAddress); const cc = m.ccAddress === "Not Provided" ? [] : addrs(m.ccAddress);
+    let html: string | null = null;
+    try {
+      const c = await (await fetch(`${MAIL}/folders/${SENT_FOLDER}/messages/${mid}/content`, { headers: h })).json();
+      html = c?.data?.content ?? null;
+    } catch { /* keep the row without HTML */ }
+    const kind = kindOf(subject)!;
+    const { error } = await sb.from("email_log").insert({ message_id: mid, sent_at: new Date(Number(m.receivedTime ?? mid.slice(0, 13))).toISOString(), kind, staff_id: staff[to[0]] ?? null,
+      to_addr: to.join(", "), cc_addr: cc.join(", ") || null, subject, test_mode: kind === "preview" || to.every((a) => a === "mannveer@surreyic.com"), html });
+    if (!error) n++;
+  }
+  return n;
+}
+
 Deno.serve(async (req) => {
   const url = new URL(req.url);
   const s0 = await secrets();
@@ -168,8 +222,10 @@ Deno.serve(async (req) => {
     try { counts[name] = await fn(); } catch (e) { errors.push(`${name}: ${String((e as Error).message ?? e).slice(0, 200)}`); }
   };
   try {
-    const tok = await token(s0);
-    if (body.attendance_from) {
+    const tok = await token(await swapGrant(s0));
+    if (body.emails_only) {
+      await step("emails", () => syncEmails(tok, Number(body.max ?? 60)));
+    } else if (body.attendance_from) {
       await step("attendance", () => syncAttendance(tok, new Date(body.attendance_from + "T00:00:00Z"), new Date(now.getTime() + 5.5 * 3600_000)));
     } else {
       for (const mod of Object.keys(MODULES)) await step(mod, () => syncModule(tok, mod, now, events));
@@ -178,6 +234,7 @@ Deno.serve(async (req) => {
       // attendance for the last 3 days every run (check-ins change during the day)
       await step("attendance", () => syncAttendance(tok, new Date(now.getTime() - 3 * 86400_000), new Date(now.getTime() + 5.5 * 3600_000)));
       if (now.getUTCMinutes() < 10) await step("staff", () => syncStaff(tok));   // staff list once an hour
+      await step("emails", () => syncEmails(tok, 25));                          // sent report emails -> Emails tab
       if (events.length) await sb.from("live_events").insert(events.slice(-300));
     }
   } catch (e) { errors.push(String((e as Error).message ?? e)); }
