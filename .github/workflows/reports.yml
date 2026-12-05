@@ -1,4 +1,4 @@
-name: Email reports
+name: OLD email reports (replaced by surrey-email-assets – do not use)
 
 # The daily staff / 3 PM / branch / preview emails.
 # SCHEDULE IS OFF ON PURPOSE: the Claude.ai scheduled tasks still send the real emails.

@@ -11,12 +11,12 @@ function Emails() {
   const [names, setNames] = useState<Record<string, string>>({});
   useEffect(() => { supabase.from("staff").select("id,full_name").then(({ data }) => setNames(Object.fromEntries((data ?? []).map((s: any) => [s.id, s.full_name])))); }, []);
   useEffect(() => { let x = supabase.from("email_log").select("id,sent_at,kind,staff_id,to_addr,cc_addr,subject,test_mode").order("sent_at", { ascending: false }).limit(300);
-    if (kind) x = x.eq("kind", kind); x.then(({ data }) => setRows(data ?? [])); }, [kind, tick]);
+    if (kind) x = x.eq("kind", kind); else x = x.neq("kind", "copy"); x.then(({ data }) => setRows(data ?? [])); }, [kind, tick]);
   const id = q.get("id");
   useEffect(() => { if (id) supabase.from("email_log").select("*").eq("id", id).single().then(({ data }) => { setSel(data); if (window.innerWidth < 1280) setTimeout(() => document.getElementById("email-preview")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }); else setSel(null); }, [id]);
   return (<>
     <div className="top"><div><h1>Emails sent</h1><div className="sub">Every report the system sends is saved here with its full design</div></div><LiveBadge /></div>
-    <div className="filters"><select value={kind} onChange={(e) => setKind(e.target.value)}><option value="">All types</option>
+    <div className="filters"><select value={kind} onChange={(e) => setKind(e.target.value)}><option value="">All types</option><option value="copy">Copies to Mannveer</option>
       {["staff_daily", "reminder_3pm", "branch", "boss", "preview"].map((k) => <option key={k}>{k}</option>)}</select></div>
     <div className="grid c2">
       <div className="card tbl"><table className="etable"><thead><tr><th className="l">Sent</th><th className="l">To</th><th className="l">Subject</th></tr></thead>

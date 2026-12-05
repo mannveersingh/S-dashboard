@@ -175,7 +175,8 @@ const unesc = (x: string) => String(x ?? "").replace(/&lt;/g, "<").replace(/&gt;
 const addrs = (x: string) => (unesc(x).match(/[\w.+-]+@[\w.-]+/g) ?? []).map((a) => a.toLowerCase());
 function kindOf(subj: string): string | null {
   if (/^(re|fwd?):/i.test(subj)) return null;
-  if (/\[TEST|preview/i.test(subj)) return "preview";
+  if (/^\[(COPY|TEST)\]/i.test(subj)) return "copy";   // copies sent only to Mannveer (to forward) – not real staff emails
+  if (/preview/i.test(subj)) return "preview";
   if (/Pending Activities/i.test(subj)) return "reminder_3pm";
   if (/Branch Manager Daily Report/i.test(subj)) return "branch";
   if (/Daily Sales Team CRM Report/i.test(subj)) return "boss";
