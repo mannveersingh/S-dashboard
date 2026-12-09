@@ -17,9 +17,14 @@ tests only to mannveer@surreyic.com · tell Mannveer what you will write before 
    function `supabase/functions/zoho-sync` every 10 minutes. It copies Zoho → tables `leads, calls, notes, tasks,
    deals, staff, attendance, live_events` and the Zoho Mail **Sent** folder → `email_log` (kinds: staff_daily,
    reminder_3pm, branch, boss, preview, `copy` = copies to Mannveer). Each run is logged in `sync_runs`.
-2. `.github/workflows/sync.yml` – hourly safety-net / backfill (Python, `workers/`).
+2. `.github/workflows/sync.yml` – hourly safety-net / backfill (Python, `workers/`). **GitHub starts these runs
+   late or skips them (Dec 2026: ~2 runs a day instead of 24)** – that is fine, the real sync is the pg_cron job above.
+   Check freshness in table `sync_runs`, not in the GitHub Actions page.
 3. `apps/web` – Next.js site reading Supabase (Emails tab hides `copy` unless that filter is chosen).
 4. Zoho keys: Supabase table `app_secrets` (never in git). Shared email state: table `worker_state`.
+5. The same Supabase project also starts the email workflows of `surrey-email-assets` on time (pg_cron →
+   GitHub API, jobs `email-*`, token `app_secrets.github_dispatch_token`). Setup and checks:
+   `surrey-email-assets/supabase/email_triggers.sql` and its AGENTS.md §3b–3c.
 
 ## Gotchas
 COQL needs nested brackets for 3+ conditions · Zoho Mail `sentDateInGMT` is IST – use `receivedTime` ·
