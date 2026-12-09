@@ -2,6 +2,7 @@
 // so it does not depend on GitHub's unreliable scheduler. GitHub Actions remains for big backfills.
 // Credentials live in table app_secrets (zoho_client_id, zoho_client_secret, zoho_refresh_token), written by the GitHub "Zoho sync" job.
 // Body (optional JSON): { "attendance_from": "2026-10-01" }  -> backfill attendance from a date.
+//                       { "converted_from": "2026-10-01" }  -> backfill converted leads from a date.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -129,6 +130,16 @@ async function syncModule(tok: string, mod: string, now: Date, events: any[]) {
   return rows.length;
 }
 
+// Zoho's normal Leads query hides CONVERTED leads, so a lead that is created and converted to a deal between two
+// syncs was never copied (27 leads in Dec 2026). This copies converted leads by their conversion time.
+async function syncConvertedLeads(tok: string, since: Date, until: Date) {
+  const m = MODULES.Leads;
+  const raw = await coql(tok, `select ${m.fields} from Leads where (Converted__s = true and Converted_Date_Time between '${zt(since)}' and '${zt(until)}')`);
+  const rows = raw.map(m.map);
+  if (rows.length) await upsert(m.table, rows);
+  return rows.length;
+}
+
 async function refreshOpenCalls(tok: string) {
   const m = MODULES.Calls;
   const rows = (await coql(tok, `select ${m.fields} from Calls where Outgoing_Call_Status in ('Scheduled','Overdue')`)).map(m.map);
@@ -226,10 +237,13 @@ Deno.serve(async (req) => {
     const tok = await token(await swapGrant(s0));
     if (body.emails_only) {
       await step("emails", () => syncEmails(tok, Number(body.max ?? 60)));
+    } else if (body.converted_from) {
+      await step("converted_leads", () => syncConvertedLeads(tok, new Date(body.converted_from + "T00:00:00Z"), now));
     } else if (body.attendance_from) {
       await step("attendance", () => syncAttendance(tok, new Date(body.attendance_from + "T00:00:00Z"), new Date(now.getTime() + 5.5 * 3600_000)));
     } else {
       for (const mod of Object.keys(MODULES)) await step(mod, () => syncModule(tok, mod, now, events));
+      await step("converted_leads", () => syncConvertedLeads(tok, new Date(now.getTime() - 2 * 86400_000), now));
       await step("open_calls", () => refreshOpenCalls(tok));
       await step("first_touch", async () => (await sb.rpc("refresh_first_touch", { p_since: new Date(now.getTime() - 45 * 86400_000).toISOString() })).data ?? 0);
       // attendance for the last 3 days every run (check-ins change during the day)

@@ -27,5 +27,10 @@ tests only to mannveer@surreyic.com · tell Mannveer what you will write before 
    `surrey-email-assets/supabase/email_triggers.sql` and its AGENTS.md §3b–3c.
 
 ## Gotchas
+**Converted leads:** Zoho's normal Leads query hides leads that were converted to a deal. `zoho-sync` therefore also
+copies converted leads by `Converted_Date_Time` (last 2 days every run; backfill with body `{"converted_from":"YYYY-MM-DD"}`).
+Deleted Zoho records are NOT removed from Supabase (the sync only adds/updates). Events (meetings), Contacts and
+Zoho Sign are not synced.
+
 COQL needs nested brackets for 3+ conditions · Zoho Mail `sentDateInGMT` is IST – use `receivedTime` ·
 BC time = UTC-7 all year · Supabase `sb_secret_` keys go in the `apikey` header only.
