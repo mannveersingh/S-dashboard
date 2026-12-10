@@ -37,6 +37,9 @@ Mannveer sets retainment targets here; the email worker reads them on every run 
 - Retained = deals with `initial_payment='Yes'`, counted on `date_confirmation`, by `counselor_owner_id`.
 - RLS: admins read/write `targets`; admins may update `branches`. `updated_by` = who saved it.
 
+**Warning badges** (`staff.warning_level`) follow the email system automatically: trigger `worker_state_warning_levels`
+(migration 0006) copies levels from `worker_state` 'strike_log.json' whenever the emails save it. Never edit them by hand.
+
 ## Sign-in (who can open the dashboard)
 Only emails in table **`admins`** (Mannveer, Boota Sir .ca/.com, Gurjot Sir, Preet Sidhu). Adding a person = one row in
 `admins`; their login is created automatically the first time they use Zoho or an email code. Everyone in `admins` sees
