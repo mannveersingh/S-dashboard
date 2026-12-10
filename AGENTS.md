@@ -1,30 +1,55 @@
 # AGENTS.md – Surrey Immigration staff dashboard
 
-Live site: https://s-dashboard-ecru.vercel.app (Vercel, auto-deploys from `main` of this repo).
-Owner: Mannveer Singh, CRM Administration (mannveer@surreyic.com).
+Live site: https://s-dashboard-ecru.vercel.app (Vercel project `s-dashboard`, team `mannveer-international`,
+auto-deploys from `main` of this repo, root directory `apps/web`).
+Owner: Mannveer Singh, CRM Administration (mannveer@surreyic.com). Last full update: 10 Dec 2026.
 
-**The daily emails are NOT built here any more.** They live in
-https://github.com/mannveersingh/surrey-email-assets – read its `AGENTS.md` for the full system
-(Claude.ai scheduled tasks + GitHub backup + daily copy to Mannveer). `workers/reports/` in this repo is the
-old version, kept for reference only; its workflow is manual-only.
+**The daily emails are NOT built here.** They live in https://github.com/mannveersingh/surrey-email-assets – read
+its `AGENTS.md` for the full email system (Claude.ai scheduled tasks + GitHub backup + daily copy to Mannveer).
+`workers/reports/` in this repo is the old version, kept for reference only; its workflow is manual-only.
+The two repos share ONE Supabase project, and the **Targets** set in this dashboard drive the emails (see below).
 
 ## Hard rules
-Zoho CRM / People / Sign are read-only · never delete anything · no secrets in this public repo ·
+Zoho CRM / People / Sign data is read-only · never delete anything · no secrets in this public repo ·
 tests only to mannveer@surreyic.com · tell Mannveer what you will write before writing.
 
 ## How data flows
-1. **Supabase project `surrey-dashboard`** (`pjwuyoyaniobllmtulbh`). `pg_cron` job `zoho-sync-10min` calls the edge
-   function `supabase/functions/zoho-sync` every 10 minutes. It copies Zoho → tables `leads, calls, notes, tasks,
+1. **Supabase project `surrey-dashboard`** (`pjwuyoyaniobllmtulbh`, Mumbai). `pg_cron` job `zoho-sync-10min` calls the
+   edge function `supabase/functions/zoho-sync` every 10 minutes. It copies Zoho → tables `leads, calls, notes, tasks,
    deals, staff, attendance, live_events` and the Zoho Mail **Sent** folder → `email_log` (kinds: staff_daily,
-   reminder_3pm, branch, boss, preview, `copy` = copies to Mannveer). Each run is logged in `sync_runs`.
-2. `.github/workflows/sync.yml` – hourly safety-net / backfill (Python, `workers/`). **GitHub starts these runs
-   late or skips them (Dec 2026: ~2 runs a day instead of 24)** – that is fine, the real sync is the pg_cron job above.
-   Check freshness in table `sync_runs`, not in the GitHub Actions page.
-3. `apps/web` – Next.js site reading Supabase (Emails tab hides `copy` unless that filter is chosen).
+   reminder_3pm, branch, boss, preview, `copy` = copies to Mannveer). Each run is logged in `sync_runs`
+   (dashboard page **Sync status**). If someone says "the data is not updated", check `sync_runs` first.
+2. `.github/workflows/sync.yml` – hourly safety-net / backfill (Python, `workers/`). GitHub starts these runs late or
+   skips them – that is fine, the real sync is the pg_cron job above.
+3. `apps/web` – Next.js site reading Supabase with the publishable key; every table is admin-only (RLS `is_admin()`).
 4. Zoho keys: Supabase table `app_secrets` (never in git). Shared email state: table `worker_state`.
-5. The same Supabase project also starts the email workflows of `surrey-email-assets` on time (pg_cron →
-   GitHub API, jobs `email-*`, token `app_secrets.github_dispatch_token`). Setup and checks:
-   `surrey-email-assets/supabase/email_triggers.sql` and its AGENTS.md §3b–3c.
+5. The same Supabase project starts the email workflows of `surrey-email-assets` on time (pg_cron → GitHub API, jobs
+   `email-*`, token `app_secrets.github_dispatch_token`, expires 10 Dec 2027). See that repo's AGENTS.md §3b–3c.
+
+## Targets tab (`/targets`) → emails
+Mannveer sets retainment targets here; the email worker reads them on every run (`surrey-email-assets/worker/src/targets.py`).
+- Table `targets` (migration `supabase/migrations/0005_targets.sql`):
+  - `kind='monthly'` – personal monthly target from `start_date` (1st of a month) until changed (`end_date` empty).
+    People without one get (branch target − personal targets in the branch) ÷ other counselors, rounded up (OTC: none).
+  - `kind='deadline'` – "retain N between `start_date` and `end_date`". Shown at the top of the person's 9:30 email from
+    the start date until the deadline (with the warning line); the boss report lists who missed it the next working day.
+- Branch monthly targets: `branches.monthly_target` (ludhiana, karnal, surrey = `surrey_canada` in the email repo).
+- Retained = deals with `initial_payment='Yes'`, counted on `date_confirmation`, by `counselor_owner_id`.
+- RLS: admins read/write `targets`; admins may update `branches`. `updated_by` = who saved it.
+
+## Sign-in (who can open the dashboard)
+Only emails in table **`admins`** (Mannveer, Boota Sir .ca/.com, Gurjot Sir, Preet Sidhu). Adding a person = one row in
+`admins`; their login is created automatically the first time they use Zoho or an email code. Everyone in `admins` sees
+everything. Three ways in (`apps/web/app/login`):
+1. **Sign in with Zoho** – `app/api/zoho-login` (+ `/callback`): OpenID Connect with a separate Zoho client
+   "Surrey dashboard login" (api-console.zoho.in, Server-based, redirect `…/api/zoho-login/callback`). Checks the ID token
+   (aud, iss, exp), allows only `admins`, then signs in with a one-time Supabase token in the URL #fragment.
+2. **Email code** – `app/api/login-code`: 6-digit code + one-click button sent from mannveer@surreyic.com through Zoho Mail
+   (Supabase's own free mailer is not used: ~2 emails/hour and it does not reach Zoho inboxes).
+3. **Password** – Supabase password (Supabase → Authentication, or SQL `update auth.users set encrypted_password = crypt('…', gen_salt('bf')) where email = '…'`).
+People stay signed in on a device until they press Sign out. Server code shared in `apps/web/lib/serverAuth.ts`.
+**Vercel env vars (Production, type Secret):** `SUPABASE_SERVICE_ROLE_KEY` (Supabase secret key), `ZOHO_LOGIN_CLIENT_ID`,
+`ZOHO_LOGIN_CLIENT_SECRET`. Optional `SITE_URL` if the domain changes (then also change the Zoho redirect URI).
 
 ## Gotchas
 **Converted leads:** Zoho's normal Leads query hides leads that were converted to a deal. `zoho-sync` therefore also
@@ -33,4 +58,9 @@ Deleted Zoho records are NOT removed from Supabase (the sync only adds/updates).
 Zoho Sign are not synced.
 
 COQL needs nested brackets for 3+ conditions · Zoho Mail `sentDateInGMT` is IST – use `receivedTime` ·
-BC time = UTC-7 all year · Supabase `sb_secret_` keys go in the `apikey` header only.
+BC time = UTC-7 all year · Supabase `sb_secret_` keys go in the `apikey` header only · the Supabase SQL editor warns
+"destructive" for `drop policy if exists` – expected in our migrations.
+
+## Build / check
+`cd apps/web && npm ci && npx next build` must pass before pushing (Vercel deploys `main` automatically).
+New SQL goes in `supabase/migrations/000N_*.sql` and is run once in the Supabase SQL editor.

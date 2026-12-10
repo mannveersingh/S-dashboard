@@ -7,7 +7,6 @@ Supabase project: **surrey-dashboard** (`pjwuyoyaniobllmtulbh`, Mumbai). Tables,
 |---|---|
 | `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_GRANT_CODE` | api-console.zoho.in → Self Client → Generate Code (10 min; the first sync swaps it for a permanent refresh token saved in the database). Scopes: `ZohoCRM.coql.READ,ZohoCRM.modules.READ,ZohoCRM.users.READ,ZohoPeople.attendance.READ,ZohoSign.documents.READ,ZohoMail.messages.CREATE,ZohoMail.messages.READ` (Mail READ lets the sync copy sent report emails into the Emails tab) |
 | `SUPABASE_SERVICE_ROLE_KEY` | supabase.com → project surrey-dashboard → Project Settings → API Keys → `service_role` (secret). Never put this in the website. |
-| `KIRO_API_KEY` | kiro.dev → a NEW key (the old one was pasted in chat – delete it) |
 
 ## 2. First data fill
 GitHub → Actions → **Zoho sync** → Run workflow → backfill `2026-10-01`. Takes a few minutes. After that it runs by itself every 15 minutes.
@@ -47,8 +46,9 @@ If the Vercel link changes, change the redirect URI in Zoho and set Vercel env v
    (*Notes can't trigger workflows in Zoho; they arrive with the 15-minute sync.)
    This step **changes Zoho settings**, so Claude only does it after Mannveer says yes.
 
-## 6. Email reports from GitHub (later)
-`reports.yml` is manual-only so emails are not sent twice. To move from Claude.ai to GitHub: uncomment its schedule, set repo variable `TEST_MODE=0` when ready, and pause the Claude.ai scheduled tasks.
+## 6. Email reports
+The live emails run from repo `surrey-email-assets` (its AGENTS.md). `reports.yml` here is the old engine, manual-only.
+Targets for those emails: dashboard **Targets** tab → table `targets` (run `supabase/migrations/0005_targets.sql` once – done 10 Dec 2026).
 
 ## 7. Surrey AI (free)
 Supabase → Edge Functions → Secrets → add `GEMINI_API_KEY` (free key from https://aistudio.google.com/apikey).

@@ -10,19 +10,20 @@ This repo is the base for the bigger plan (CRM, client chat, staff portal, immig
 Zoho CRM / People / Sign ──(read only)──►  Sync  ──►  Supabase database  ──►  Website (Vercel)
         │                                   ▲                                   ▲
         └── webhook (instant, seconds) ─────┘          live updates ────────────┘
-GitHub Actions: sync every 15 min (safety net) + email reports (manual for now)
+Supabase pg_cron: sync every 10 min (GitHub Action = hourly safety net). Emails: repo surrey-email-assets.
 ```
 
 | Folder | What it is |
 |---|---|
-| `apps/web` | The website (Next.js). Login = boss/admin emails only. |
+| `apps/web` | The website (Next.js). Login = `admins` only: Sign in with Zoho, email code or password. **Targets** tab = targets used by the staff emails. |
 | `supabase/migrations` | Database tables + the maths (scores, 24h contact, active time). |
 | `supabase/functions/zoho-webhook` | Instant receiver: Zoho calls it when a lead/call/task/note/deal changes. |
-| `workers/sync` | 15-minute copy of Zoho → database (GitHub Action `Zoho sync`). |
-| `workers/reports` | The daily staff / 3 PM / branch / preview emails (same engine as before). Every sent email is also saved to the dashboard. |
-| `.github/workflows` | `sync.yml` (every 15 min), `reports.yml` (manual only – Claude.ai still sends the real emails). |
+| `supabase/functions/zoho-sync` | The real sync: Zoho → database every 10 minutes (pg_cron). |
+| `workers/sync` | Hourly safety-net copy of Zoho → database (GitHub Action `Zoho sync`). |
+| `workers/reports` | OLD email engine, reference only. The live emails are in repo `surrey-email-assets`. |
+| `.github/workflows` | `sync.yml` (hourly safety net), `reports.yml` (manual only, old engine). |
 
-**Zoho is never changed by this code.** Sync and webhook only read. The only thing that sends is the email report (Zoho Mail), same as today.
+**Zoho data is never changed by this code.** Sync and webhook only read. The only emails sent from here are sign-in codes (Zoho Mail). For AI agents: read `AGENTS.md`.
 
 ## Numbers used on the site
 - **Leads received** = leads now owned by the person, created in the period.
