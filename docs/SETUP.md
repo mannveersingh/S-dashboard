@@ -25,6 +25,13 @@ Supabase → Authentication → URL Configuration:
 
 Who can log in = table `admins` (Mannveer, Boota Sir (.ca and .com), Gurjot Sir, Preet Sidhu). Add/remove rows to change.
 
+**Email code (no password)** – the login page's default. `/api/login-code` sends a 6-digit code from mannveer@surreyic.com
+through Zoho Mail (Supabase's own free mailer is ~2 emails/hour and does not reach Zoho inboxes, so it is not used).
+The email's button signs in by itself. Only emails in `admins` get a code; someone in `admins` with no login yet gets one
+created automatically, so **adding a person = one row in `admins`** (no password needed). People stay signed in on a device
+until they press Sign out. Needs Vercel → Project → Settings → Environment Variables → `SUPABASE_SERVICE_ROLE_KEY`
+(the same secret key as GitHub; server only – never with a `NEXT_PUBLIC_` name), then Redeploy.
+
 ## 5. Instant updates (webhook)
 1. Supabase → Edge Functions → Secrets: add `WEBHOOK_SECRET` (any long random text), `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_REFRESH_TOKEN`.
 2. In Zoho CRM, a workflow rule per module (Leads, Calls, Tasks, Notes*, Deals) "on create or edit" → Webhook → POST
