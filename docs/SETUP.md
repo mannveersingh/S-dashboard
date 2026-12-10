@@ -32,6 +32,14 @@ created automatically, so **adding a person = one row in `admins`** (no password
 until they press Sign out. Needs Vercel → Project → Settings → Environment Variables → `SUPABASE_SERVICE_ROLE_KEY`
 (the same secret key as GitHub; server only – never with a `NEXT_PUBLIC_` name), then Redeploy.
 
+**Sign in with Zoho** – one click when the person is already signed in to Zoho (`/api/zoho-login`, OpenID Connect).
+Only Zoho emails in `admins` get in. One-time setup:
+1. api-console.zoho.in → Add Client → **Server-based Applications** → name `Surrey dashboard login`,
+   homepage `https://s-dashboard-ecru.vercel.app`, redirect URI `https://s-dashboard-ecru.vercel.app/api/zoho-login/callback`.
+   (A separate client – do not touch the Self Client used by the sync and the email worker.)
+2. Vercel env vars `ZOHO_LOGIN_CLIENT_ID` and `ZOHO_LOGIN_CLIENT_SECRET` (plus `SUPABASE_SERVICE_ROLE_KEY` above), then Redeploy.
+If the Vercel link changes, change the redirect URI in Zoho and set Vercel env var `SITE_URL`.
+
 ## 5. Instant updates (webhook)
 1. Supabase → Edge Functions → Secrets: add `WEBHOOK_SECRET` (any long random text), `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_REFRESH_TOKEN`.
 2. In Zoho CRM, a workflow rule per module (Leads, Calls, Tasks, Notes*, Deals) "on create or edit" → Webhook → POST

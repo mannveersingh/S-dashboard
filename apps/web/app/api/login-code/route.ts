@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { adminClient, findAdmin, signInToken, SITE } from "@/lib/serverAuth";
 
 // Email sign-in code, sent from mannveer@surreyic.com through Zoho Mail (not Supabase's free mailer:
 // that one is limited to ~2 emails an hour and often never reaches Zoho inboxes).
@@ -8,8 +8,6 @@ import { createClient } from "@supabase/supabase-js";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const SB_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://pjwuyoyaniobllmtulbh.supabase.co";
-const SITE = process.env.SITE_URL || "https://s-dashboard-ecru.vercel.app";
 const MAIL = "https://mail.zoho.in/api/accounts/4729951000000002002/messages";
 const FROM = "mannveer@surreyic.com";
 const recent = new Map<string, number>();   // one code per email per minute (per server instance)
@@ -29,17 +27,6 @@ async function zohoToken(sb: Sb) {
   return j.access_token as string;
 }
 
-async function makeCode(sb: Sb, email: string) {
-  let r = await sb.auth.admin.generateLink({ type: "magiclink", email });
-  if (r.error) {   // no login yet for this admin -> create it (no password needed), then try again
-    await sb.auth.admin.createUser({ email, email_confirm: true });
-    r = await sb.auth.admin.generateLink({ type: "magiclink", email });
-  }
-  const code = r.data?.properties?.email_otp;
-  if (r.error || !code) throw new Error("Could not make a code: " + (r.error?.message ?? "no code"));
-  return code;
-}
-
 const html = (name: string, code: string, link: string) => `
 <div style="font-family:Arial,Helvetica,sans-serif;max-width:460px;margin:0 auto;padding:24px;color:#111827">
   <h2 style="margin:0 0 12px;font-size:18px">Surrey team dashboard</h2>
@@ -50,21 +37,19 @@ const html = (name: string, code: string, link: string) => `
 </div>`;
 
 export async function POST(req: Request) {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!key) return NextResponse.json({ error: "Email sign-in is not switched on yet. Please use your password." }, { status: 503 });
+  const sb = adminClient();
+  if (!sb) return NextResponse.json({ error: "Email sign-in is not switched on yet. Please use your password." }, { status: 503 });
   const body = await req.json().catch(() => ({}));
   const email = String(body?.email ?? "").trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return NextResponse.json({ error: "Type your full email address." }, { status: 400 });
   if (Date.now() - (recent.get(email) ?? 0) < 60_000) return NextResponse.json({ error: "A code was just sent. Check your email, or wait one minute." }, { status: 429 });
   recent.set(email, Date.now());
 
-  const sb = createClient(SB_URL, key, { auth: { persistSession: false, autoRefreshToken: false } });
-  const admins = (((await sb.from("admins").select("email,name")).data ?? []) as any[]);
-  const me = admins.find((a) => String(a.email).toLowerCase() === email);
+  const me = await findAdmin(sb, email);
   if (!me) return NextResponse.json({ ok: true });   // same answer for everyone: never reveals who has access
 
   try {
-    const code = await makeCode(sb, email);
+    const { code } = await signInToken(sb, email);
     const link = `${SITE}/login?e=${encodeURIComponent(email)}&c=${code}`;
     const first = String(me.name || "").split(" ")[0] || "there";
     const r = await fetch(MAIL, {

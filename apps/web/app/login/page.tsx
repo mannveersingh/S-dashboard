@@ -3,9 +3,18 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
-// Two ways in: password, or a 6-digit code emailed from mannveer@surreyic.com through Zoho Mail (/api/login-code).
+// Three ways in: Sign in with Zoho (/api/zoho-login, one click if already signed in to Zoho), a 6-digit code emailed
+// from mannveer@surreyic.com through Zoho Mail (/api/login-code), or a password.
 // The button in that email opens /login?e=<email>&c=<code> and signs in by itself.
 // After signing in once, people stay signed in on that device (persistSession) until they press Sign out.
+const ERR: Record<string, string> = {
+  zoho_off: "Sign in with Zoho is not switched on yet. Please use an email code or your password.",
+  not_allowed: "This Zoho account does not have access to the dashboard. Ask Mannveer to add you.",
+  zoho_cancel: "Zoho sign-in was cancelled.",
+  zoho_expired: "Zoho sign-in took too long. Please try again.",
+  zoho_noemail: "Zoho did not share your email. Please use an email code.",
+};
+
 export default function Login() {
   const [mode, setMode] = useState<"code" | "password">("code");
   const [email, setEmail] = useState(""); const [pw, setPw] = useState(""); const [code, setCode] = useState("");
@@ -22,11 +31,25 @@ export default function Login() {
     router.replace("/");
   };
 
-  // Opened from the button in the email
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    const em = q.get("e"), c = q.get("c");
-    if (em && c) { setEmail(em); setCode(c); setSent(true); window.history.replaceState(null, "", "/login"); verify(em, c); }
+    const h = new URLSearchParams(window.location.hash.slice(1));
+    const em = q.get("e"), c = q.get("c"), zh = h.get("zh"), err = q.get("err");
+    if (em || c || zh || err) window.history.replaceState(null, "", "/login");
+    // Back from "Sign in with Zoho"
+    if (zh) {
+      setMsg("Signing in with Zoho…"); setBusy(true);
+      (async () => {
+        let { error } = await supabase.auth.verifyOtp({ token_hash: zh, type: "magiclink" });
+        if (error) ({ error } = await supabase.auth.verifyOtp({ token_hash: zh, type: "email" }));
+        setBusy(false);
+        if (error) return setMsg("Zoho sign-in did not finish. Please try again.");
+        router.replace("/");
+      })();
+    }
+    if (err) setMsg(ERR[err] ?? "Zoho sign-in did not work. Please try again or use an email code.");
+    // Opened from the button in the code email
+    if (em && c) { setEmail(em); setCode(c); setSent(true); verify(em, c); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -55,6 +78,11 @@ export default function Login() {
       <img src="/logo.png" alt="Surrey Immigration" />
       <h2>Team dashboard</h2>
       <p className="sub">Boss and admin access only.</p>
+      <button className="btn" style={{ width: "100%", marginTop: 10, background: "#fff", color: "#111827", border: "1px solid #E5E7EB" }}
+        disabled={busy} onClick={() => { setBusy(true); setMsg("Opening Zoho…"); window.location.href = "/api/zoho-login"; }}>
+        Sign in with Zoho
+      </button>
+      <p className="sub" style={{ textAlign: "center", margin: "10px 0 0", fontSize: 12 }}>or</p>
       <div className="seg" style={{ margin: "10px 0" }}>
         <button className={mode === "code" ? "on" : ""} onClick={() => pick("code")}>Email code</button>
         <button className={mode === "password" ? "on" : ""} onClick={() => pick("password")}>Password</button>
