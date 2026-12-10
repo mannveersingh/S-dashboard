@@ -17,7 +17,7 @@ function Emails() {
   return (<>
     <div className="top"><div><h1>Emails sent</h1><div className="sub">Every report the system sends is saved here with its full design</div></div><LiveBadge /></div>
     <div className="filters"><select value={kind} onChange={(e) => setKind(e.target.value)}><option value="">All types</option><option value="copy">Copies to Mannveer</option>
-      {["staff_daily", "reminder_3pm", "branch", "boss", "preview"].map((k) => <option key={k}>{k}</option>)}</select></div>
+      {["staff_daily", "target", "reminder_3pm", "branch", "boss", "preview"].map((k) => <option key={k}>{k}</option>)}</select></div>
     <div className="grid c2">
       <div className="card tbl"><table className="etable"><thead><tr><th className="l">Sent</th><th className="l">To</th><th className="l">Subject</th></tr></thead>
         <tbody>{rows.map((r) => <tr key={r.id} onClick={() => router.push(`/emails?id=${r.id}`)} style={{ cursor: "pointer" }}>

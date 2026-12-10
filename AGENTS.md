@@ -2,10 +2,12 @@
 
 Live site: https://s-dashboard-ecru.vercel.app (Vercel project `s-dashboard`, team `mannveer-international`,
 auto-deploys from `main` of this repo, root directory `apps/web`).
-Owner: Mannveer Singh, CRM Administration (mannveer@surreyic.com). Last full update: 10 Dec 2026.
+Owner: Mannveer Singh, CRM Administration (mannveer@surreyic.com). Last full update: 11 Dec 2026.
 
 **The daily emails are NOT built here.** They live in https://github.com/mannveersingh/surrey-email-assets – read
-its `AGENTS.md` for the full email system (Claude.ai scheduled tasks + GitHub backup + daily copy to Mannveer).
+its `AGENTS.md` for the full email system. **Since 11 Dec 2026 Mannveer has paused the Claude.ai email tasks: GitHub
+Actions (started on time by this Supabase project's pg_cron `email-*` jobs) is the MAIN sender**, plus the daily copy to Mannveer.
+The look of every email changes every Monday by itself (`surrey-email-assets/worker/src/themes.py`; weekly motto in `worker_state` → `email_theme.json`).
 `workers/reports/` in this repo is the old version, kept for reference only; its workflow is manual-only.
 The two repos share ONE Supabase project, and the **Targets** set in this dashboard drive the emails (see below).
 
@@ -17,7 +19,8 @@ tests only to mannveer@surreyic.com · tell Mannveer what you will write before 
 1. **Supabase project `surrey-dashboard`** (`pjwuyoyaniobllmtulbh`, Mumbai). `pg_cron` job `zoho-sync-10min` calls the
    edge function `supabase/functions/zoho-sync` every 10 minutes. It copies Zoho → tables `leads, calls, notes, tasks,
    deals, staff, attendance, live_events` and the Zoho Mail **Sent** folder → `email_log` (kinds: staff_daily,
-   reminder_3pm, branch, boss, preview, `copy` = copies to Mannveer). Each run is logged in `sync_runs`
+   `target` = separate "Retainment Target Result" email (11 Dec 2026), reminder_3pm, branch, boss, preview,
+   `copy` = copies / [TEST] / [DRAFT – NOT SENT] emails that went only to Mannveer). Each run is logged in `sync_runs`
    (dashboard page **Sync status**). If someone says "the data is not updated", check `sync_runs` first.
 2. `.github/workflows/sync.yml` – hourly safety-net / backfill (Python, `workers/`). GitHub starts these runs late or
    skips them – that is fine, the real sync is the pg_cron job above.
