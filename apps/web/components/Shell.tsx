@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import AiChat from "./AiChat";
 import { LayoutDashboard, Sparkles, Trophy, Users, PhoneCall, Scale, Wallet, GitCompare, Building2, UsersRound, Clock3, Mail, RefreshCw, Search, Menu, X, Target } from "lucide-react";
 const ICONS: Record<string, any> = { "/": LayoutDashboard, "/ai": Sparkles, "/leaderboard": Trophy, "/leads": Users, "/activity": PhoneCall, "/cases": Scale,
-  "/revenue": Wallet, "/compare": GitCompare, "/branches": Building2, "/targets": Target, "/teams": UsersRound, "/attendance": Clock3, "/emails": Mail, "/sync": RefreshCw };
+  "/revenue": Wallet, "/compare": GitCompare, "/branches": Building2, "/targets": Target, "/filing-targets": Wallet, "/teams": UsersRound, "/attendance": Clock3, "/emails": Mail, "/sync": RefreshCw };
 
 type Live = { tick: number; lastSync: string | null; connected: boolean };
 const LiveCtx = createContext<Live>({ tick: 0, lastSync: null, connected: false });
@@ -16,7 +16,7 @@ export const useLive = () => useContext(LiveCtx);
 export const NAV: [string, string, string][] = [
   ["/", "◉", "Overview"], ["/ai", "✦", "Ask AI"], ["/leaderboard", "🏆", "Leaderboard"], ["/leads", "👤", "Leads"],
   ["/activity", "📞", "Calls & tasks"], ["/cases", "⚖️", "Cases & refusals"], ["/revenue", "💰", "Revenue"],
-  ["/compare", "⇄", "Compare"], ["/branches", "🏢", "Branches"], ["/targets", "🎯", "Targets"], ["/teams", "👥", "Teams & roles"],
+  ["/compare", "⇄", "Compare"], ["/branches", "🏢", "Branches"], ["/targets", "🎯", "Targets"], ["/filing-targets", "📁", "Filing targets"], ["/teams", "👥", "Teams & roles"],
   ["/attendance", "🕘", "Attendance"], ["/emails", "✉️", "Emails sent"], ["/sync", "⟳", "Sync status"],
 ];
 
