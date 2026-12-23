@@ -1,4 +1,5 @@
 "use client";
+import { localAttendance } from "@/lib/attendance";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -124,7 +125,7 @@ function User() {
     <div className="grid c2" style={{ marginBottom: 14 }}>
       <List title={`Open tasks (${tasks.length}) · ${overdueTasks.length} overdue`} rows={tasks} cols={[["Task", (x) => <a target="_blank" href={ZOHO + "Tasks/" + x.id}>{x.subject}</a>], ["Due", (x) => <span className={x.due_date && x.due_date < today() ? "bad" : ""}>{x.due_date ?? "–"}</span>], ["Status", (x) => x.status], ["Priority", (x) => x.priority ?? "–"]]} />
       <List title={`Calls in period (${calls.length})`} rows={calls} cols={[["Lead", (x) => x.what_id ? <a target="_blank" href={ZOHO + "Leads/" + x.what_id}>{leadName[x.what_id] ?? "lead"}</a> : "–"], ["Type", (x) => x.call_type ?? "–"], ["Status", (x) => <span className={"pill " + (x.call_status === "Overdue" ? "red" : x.call_status === "Completed" ? "green" : "grey")}>{x.call_status ?? "–"}</span>], ["Length", (x) => mins((x.duration_sec ?? 0) / 60)], ["When", (x) => when(x.created_time, tz)]]} />
-      <List title="Attendance (Zoho People)" rows={att} cols={[["Day", (x) => x.day], ["Status", (x) => <span className={"pill " + (x.status === "Present" ? "green" : "grey")}>{x.status ?? "–"}</span>], ["In", (x) => x.first_in ?? "–"], ["Out", (x) => x.last_out ?? "–"], ["Hours", (x) => x.total_hours ?? "–"]]} />
+      <List title="Attendance (Zoho People)" rows={att.map((x) => localAttendance(x, s?.branch))} cols={[["Day", (x) => x.day], ["Status", (x) => <span className={"pill " + (x.status === "Present" ? "green" : "grey")}>{x.status ?? "–"}</span>], ["In", (x) => x.first_in ?? "–"], ["Out", (x) => x.last_out ?? "–"], ["Hours", (x) => x.total_hours ?? "–"]]} />
       <List title="Emails sent to them" rows={mails} cols={[["Sent", (x) => when(x.sent_at, tz)], ["Type", (x) => x.kind], ["Subject", (x) => <a href={`/emails?id=${x.id}`}>{x.subject}</a>]]} />
     </div>
   </>);

@@ -87,6 +87,9 @@ missing there shows as team "Other" in India/Ludhiana. `in_scope` (Targets tab, 
 office Canada, in scope (migration 0011), same as in the daily emails.
 
 ## Gotchas
+**Attendance times (24 Dec 2026):** Zoho People sends India time for everyone and table `attendance` keeps it that way. The website shows
+Canada staff in Surrey time and works out late / left early itself (`apps/web/lib/attendance.ts`); Zoho's `late_in` / `early_out` are 1 hour
+off for Canada. The AI chat still reads the raw India times.
 **Converted leads:** Zoho's normal Leads query hides leads that were converted to a deal. `zoho-sync` therefore also
 copies converted leads by `Converted_Date_Time` (last 2 days every run; backfill with body `{"converted_from":"YYYY-MM-DD"}`).
 Deleted Zoho records are NOT removed from Supabase (the sync only adds/updates). Events (meetings), Contacts and
