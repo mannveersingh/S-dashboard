@@ -35,33 +35,39 @@ def _dur(c):
         return 0
 
 MODULES = {
-    "Leads": ("leads", "Full_Name, Email, Phone, Mobile, Country, Owner, Created_By, Modified_By, Lead_Source, Lead_Status, Created_Time, Modified_Time",
+    "Leads": ("leads", "Full_Name, Email, Phone, Mobile, Country, Owner, Created_By, Modified_By, Lead_Source, Lead_Status, Created_Time, Modified_Time, "
+                       "Lead_Type, Office_Location",
               lambda r: {"id": r["id"], "full_name": r.get("Full_Name"), "email": r.get("Email"), "phone": r.get("Phone"),
                          "mobile": r.get("Mobile"), "country": r.get("Country"), "owner_id": _id(r.get("Owner")),
                          "created_by_id": _id(r.get("Created_By")), "modified_by_id": _id(r.get("Modified_By")),
                          "lead_source": r.get("Lead_Source"), "lead_status": r.get("Lead_Status"),
-                         "created_time": r.get("Created_Time"), "modified_time": r.get("Modified_Time")}),
+                         "created_time": r.get("Created_Time"), "modified_time": r.get("Modified_Time"),
+                         "lead_type": r.get("Lead_Type"), "office_location": r.get("Office_Location")}),
     "Calls": ("calls", "Subject, Owner, Created_By, Call_Type, Outgoing_Call_Status, Call_Start_Time, Call_Duration, "
-                       "Call_Duration_in_seconds, What_Id, $se_module, Created_Time, Modified_Time",
+                       "Call_Duration_in_seconds, What_Id, $se_module, Created_Time, Modified_Time, Description, Who_Id",
               lambda r: {"id": r["id"], "subject": r.get("Subject"), "owner_id": _id(r.get("Owner")),
                          "created_by_id": _id(r.get("Created_By")), "call_type": r.get("Call_Type"),
                          "call_status": r.get("Outgoing_Call_Status"), "call_start_time": r.get("Call_Start_Time"),
                          "duration_sec": _dur(r), "what_id": _id(r.get("What_Id")), "se_module": r.get("$se_module"),
-                         "created_time": r.get("Created_Time"), "modified_time": r.get("Modified_Time")}),
-    "Tasks": ("tasks", "Subject, Owner, Created_By, Status, Priority, Due_Date, Closed_Time, What_Id, $se_module, Created_Time, Modified_Time",
+                         "created_time": r.get("Created_Time"), "modified_time": r.get("Modified_Time"),
+                         "description": r.get("Description"), "who_id": _id(r.get("Who_Id"))}),
+    "Tasks": ("tasks", "Subject, Owner, Created_By, Status, Priority, Due_Date, Closed_Time, What_Id, $se_module, Created_Time, Modified_Time, Who_Id",
               lambda r: {"id": r["id"], "subject": r.get("Subject"), "owner_id": _id(r.get("Owner")),
                          "created_by_id": _id(r.get("Created_By")), "status": r.get("Status"), "priority": r.get("Priority"),
                          "due_date": r.get("Due_Date"), "closed_time": r.get("Closed_Time"), "what_id": _id(r.get("What_Id")),
-                         "se_module": r.get("$se_module"), "created_time": r.get("Created_Time"), "modified_time": r.get("Modified_Time")}),
-    "Notes": ("notes", "Created_By, Parent_Id, Created_Time, Modified_Time",
+                         "se_module": r.get("$se_module"), "created_time": r.get("Created_Time"), "modified_time": r.get("Modified_Time"),
+                         "who_id": _id(r.get("Who_Id"))}),
+    "Notes": ("notes", "Created_By, Parent_Id, Created_Time, Modified_Time, Note_Content",
               lambda r: {"id": r["id"], "created_by_id": _id(r.get("Created_By")), "parent_id": _id(r.get("Parent_Id")),
                          "parent_module": ((r.get("Parent_Id") or {}).get("module") or {}).get("api_name"),
-                         "created_time": r.get("Created_Time")}),
+                         "created_time": r.get("Created_Time"), "modified_time": r.get("Modified_Time"),
+                         "note_content": r.get("Note_Content")}),
     "Deals": ("deals", "Deal_Name, Owner, Counselor_Owner, Created_By, Modified_By, Stage, Amount, Date_Confirmation, "
                        "Initial_Payment_Confirmation, Created_Time, Modified_Time, Visa_Type, Visa_Category, Location, Office_Location, "
                        "Pipeline, Payment_Currency, Full_Payment3, Initial_Payment2, Second_Payment2, Second_Payment_Confermation, "
                        "Other_Payment_Amount1, Other_Payment_Confirmation, Reason_For_Loss__s, Retained_Date, Retained, Payment_Mode, "
-                       "SP_2_Inst, SP_1_Inst_Confermation, SP_3_Inst, SP_2_Inst_Confermation, SP_4_Inst, SP_3_Inst_Confermation",
+                       "SP_2_Inst, SP_1_Inst_Confermation, SP_3_Inst, SP_2_Inst_Confermation, SP_4_Inst, SP_3_Inst_Confermation, "
+                       "Contact_Name, Group_Code, Initial_Payment_Request, Reason_of_loss, NOC_Balance, Second_Payment_Date_Confirmation",
               lambda r: {"id": r["id"], "deal_name": r.get("Deal_Name"), "owner_id": _id(r.get("Owner")),
                          "counselor_owner_id": _id(r.get("Counselor_Owner")), "created_by_id": _id(r.get("Created_By")),
                          "modified_by_id": _id(r.get("Modified_By")), "stage": r.get("Stage"), "amount": r.get("Amount"),
@@ -75,9 +81,22 @@ MODULES = {
                          "reason_for_loss": r.get("Reason_For_Loss__s"), "retained_date": r.get("Retained_Date"), "retained": r.get("Retained"),
                          "payment_mode": r.get("Payment_Mode"), "sp2": r.get("SP_2_Inst"), "sp2_conf": r.get("SP_1_Inst_Confermation"),
                          "sp3": r.get("SP_3_Inst"), "sp3_conf": r.get("SP_2_Inst_Confermation"),
-                         "sp4": r.get("SP_4_Inst"), "sp4_conf": r.get("SP_3_Inst_Confermation")}),
+                         "sp4": r.get("SP_4_Inst"), "sp4_conf": r.get("SP_3_Inst_Confermation"),
+                         "contact_id": _id(r.get("Contact_Name")), "group_code": r.get("Group_Code"),
+                         "initial_payment_request": r.get("Initial_Payment_Request"), "reason_of_loss": r.get("Reason_of_loss"),
+                         "noc_balance": r.get("NOC_Balance"), "second_payment_date": r.get("Second_Payment_Date_Confirmation")}),
+    # 23 Dec 2026 (Mannveer): everything the emails read from Zoho – client contacts and meetings too
+    "Contacts": ("contacts", "Full_Name, Email, Phone, Mobile, Owner, Created_By, Created_Time, Modified_Time",
+                 lambda r: {"id": r["id"], "full_name": r.get("Full_Name"), "email": r.get("Email"), "phone": r.get("Phone"),
+                            "mobile": r.get("Mobile"), "owner_id": _id(r.get("Owner")), "created_by_id": _id(r.get("Created_By")),
+                            "created_time": r.get("Created_Time"), "modified_time": r.get("Modified_Time")}),
+    "Events": ("meetings", "Event_Title, Owner, Created_By, Start_DateTime, End_DateTime, What_Id, Who_Id, $se_module, Created_Time, Modified_Time",
+               lambda r: {"id": r["id"], "subject": r.get("Event_Title"), "owner_id": _id(r.get("Owner")),
+                          "created_by_id": _id(r.get("Created_By")), "start_time": r.get("Start_DateTime"), "end_time": r.get("End_DateTime"),
+                          "what_id": _id(r.get("What_Id")), "who_id": _id(r.get("Who_Id")), "se_module": r.get("$se_module"),
+                          "created_time": r.get("Created_Time"), "modified_time": r.get("Modified_Time")}),
 }
-LABEL = {"Leads": "lead", "Calls": "call", "Tasks": "task", "Notes": "note", "Deals": "deal"}
+LABEL = {"Leads": "lead", "Calls": "call", "Tasks": "task", "Notes": "note", "Deals": "deal", "Contacts": "contact", "Events": "meeting"}
 
 def zt(dt):
     return dt.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S+00:00")
@@ -89,7 +108,7 @@ def parse(s):
 def sync_staff(z, s, dry):
     teams = {t["role_name"]: t for t in s.select("teams")}
     rows = []
-    for u in z.users():
+    for u in z.users("AllUsers"):          # also deactivated users → status 'disabled' (23 Dec 2026)
         role = (u.get("role") or {}).get("name", "")
         t = teams.get(role, {"team": "Other", "office": "India"})
         office = "Canada" if "Canada" in role else t["office"]

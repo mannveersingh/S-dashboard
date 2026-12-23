@@ -103,11 +103,12 @@ class Zoho:
             return None
         r.raise_for_status(); return (r.json().get("data") or [None])[0]
 
-    def users(self):
+    def users(self, kind="ActiveUsers"):
+        """kind: ActiveUsers or AllUsers (also deactivated users – dashboard staff list, 23 Dec 2026)."""
         out, page = [], 1
         while True:
             r = requests.get(f'{self.c["crm_api"]}/users', headers=self._h(),
-                             params={"type": "ActiveUsers", "page": page, "per_page": 200}, timeout=60)
+                             params={"type": kind, "page": page, "per_page": 200}, timeout=60)
             r.raise_for_status(); j = r.json()
             out += j.get("users", [])
             if not j.get("info", {}).get("more_records"):
