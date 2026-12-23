@@ -57,6 +57,17 @@ People stay signed in on a device until they press Sign out. Server code shared 
 **Vercel env vars (Production, type Secret):** `SUPABASE_SERVICE_ROLE_KEY` (Supabase secret key), `ZOHO_LOGIN_CLIENT_ID`,
 `ZOHO_LOGIN_CLIENT_SECRET`. Optional `SITE_URL` if the domain changes (then also change the Zoho redirect URI).
 
+## Full Zoho copy (Mannveer, 23 Dec 2026 – migration 0012)
+The dashboard copies **everything the daily emails read from Zoho** (still READ-ONLY on Zoho), in both `zoho-sync` (every 10 min)
+and `workers/sync/sync.py` (GitHub backup/backfill) – always change both:
+- Leads + `lead_type`, `office_location` · Calls + `description`, `who_id` · Notes + `note_content` · Tasks + `who_id` ·
+  Deals + `contact_id`, `group_code`, `initial_payment_request`, `reason_of_loss`, `noc_balance`, `second_payment_date`.
+- New tables `contacts` (client phones) and `meetings` (Zoho Events); `sign_requests` filled hourly.
+- **Staff = Zoho users `AllUsers`**: deactivated people get `status` 'disabled' / 'deleted' (before, they stayed 'active').
+- **Former staff keep counting for their branch**: the website loads everyone (`useDash().everyone` / `shownAll`); branch and
+  overview TOTALS use everyone, people lists / rankings use active staff only. Same rule as the emails (surrey-email-assets runbook 3b).
+Backfill a new field: Actions → Zoho sync → Run workflow, `backfill` = start date (`modules` / `window_days` optional).
+
 ## Roles → team / office / in scope
 Table `teams` maps each Zoho role name to a dashboard team + office (office Canada → branch `surrey`, Pacific time); a role
 missing there shows as team "Other" in India/Ludhiana. `in_scope` (Targets tab, AI chat) = `IN_SCOPE_ROLES` in
