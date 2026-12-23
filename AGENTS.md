@@ -12,7 +12,7 @@ The look of every email changes every Monday by itself (`surrey-email-assets/wor
 The two repos share ONE Supabase project, and the **Targets** set in this dashboard drive the emails (see below).
 
 ## Hard rules
-Zoho CRM / People / Sign data is read-only · never delete anything · no secrets in this public repo ·
+Zoho CRM / People / Sign data is read-only · never delete anything · no secrets in this repo (PRIVATE – GitHub secret scanning is not available on the free plan, so be careful) ·
 tests only to mannveer@surreyic.com · tell Mannveer what you will write before writing.
 
 ## How data flows
