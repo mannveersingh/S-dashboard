@@ -57,6 +57,13 @@ People stay signed in on a device until they press Sign out. Server code shared 
 **Vercel env vars (Production, type Secret):** `SUPABASE_SERVICE_ROLE_KEY` (Supabase secret key), `ZOHO_LOGIN_CLIENT_ID`,
 `ZOHO_LOGIN_CLIENT_SECRET`. Optional `SITE_URL` if the domain changes (then also change the Zoho redirect URI).
 
+## Roles → team / office / in scope
+Table `teams` maps each Zoho role name to a dashboard team + office (office Canada → branch `surrey`, Pacific time); a role
+missing there shows as team "Other" in India/Ludhiana. `in_scope` (Targets tab, AI chat) = `IN_SCOPE_ROLES` in
+`supabase/functions/zoho-sync/index.ts` **and** `workers/sync/sync.py` – change both, then redeploy `zoho-sync`.
+23 Dec 2026 (Mannveer): **Sales and Filings Coordinator** (Canada: Gurinder Singh, Pooja Sharma) added – team Counselor,
+office Canada, in scope (migration 0011), same as in the daily emails.
+
 ## Gotchas
 **Converted leads:** Zoho's normal Leads query hides leads that were converted to a deal. `zoho-sync` therefore also
 copies converted leads by `Converted_Date_Time` (last 2 days every run; backfill with body `{"converted_from":"YYYY-MM-DD"}`).

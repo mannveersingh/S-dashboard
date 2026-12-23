@@ -17,7 +17,7 @@ WINDOW = timedelta(days=int(os.environ.get("WINDOW_DAYS", "3")))   # chunk size 
 
 # ---- who is who
 KARNAL = {"1126240000016912014", "1126240000009158005", "1126240000010037001"}   # Gurpreet Sethi, Amanpreet Kaur, Anjli
-IN_SCOPE_ROLES = {"Counselor", "OTC Department", "Manager Canada Team", "Sales Canada Team"}
+IN_SCOPE_ROLES = {"Counselor", "OTC Department", "Manager Canada Team", "Sales Canada Team", "Sales and Filings Coordinator"}
 OUT_OF_SCOPE = {"1126240000010037001", "1126240000001596001", "1126240000003225001"}  # Anjli, Reema, Ujjala
 
 # ---- Zoho module -> (table, fields, row mapper)

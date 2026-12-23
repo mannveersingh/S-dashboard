@@ -10,7 +10,7 @@ const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 const CRM = "https://www.zohoapis.in/crm/v8";
 const OVERLAP_MS = 20 * 60_000;
 const KARNAL = new Set(["1126240000016912014", "1126240000009158005", "1126240000010037001"]);
-const IN_SCOPE_ROLES = new Set(["Counselor", "OTC Department", "Manager Canada Team", "Sales Canada Team"]);
+const IN_SCOPE_ROLES = new Set(["Counselor", "OTC Department", "Manager Canada Team", "Sales Canada Team", "Sales and Filings Coordinator"]);
 const OUT_OF_SCOPE = new Set(["1126240000010037001", "1126240000001596001", "1126240000003225001"]);
 
 const id = (x: any) => (x && typeof x === "object" ? x.id ?? null : null);
