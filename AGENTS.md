@@ -68,6 +68,17 @@ and `workers/sync/sync.py` (GitHub backup/backfill) – always change both:
   overview TOTALS use everyone, people lists / rankings use active staff only. Same rule as the emails (surrey-email-assets runbook 3b).
 Backfill a new field: Actions → Zoho sync → Run workflow, `backfill` = start date (`modules` / `window_days` optional).
 
+## Aircall copy (24 Dec 2026 – migrations 0013 + 0014, function `aircall-sync`, page `/aircall`)
+Separate from the Zoho sync: own tables `aircall_*`, own log `aircall_sync_runs`, own pg_cron job `aircall-sync-10min` (minutes 5, 15, 25 …).
+- **Never add `aircall_calls` to `calls` totals**: Aircall already logs the same calls in Zoho, they would count twice.
+- Data from 1 Dec 2026. Each run re-reads 48 h (7 days at 3 AM BC); after an outage it continues from the last good `synced_to`.
+- Aircall's call list does not say whose phone rang on a missed call. That comes from the webhook (`aircall_call_events`), so per-person
+  "rang, not answered", SMS and the availability log exist only from go-live.
+- Audio: private Storage bucket `aircall`, no policies; only the function gives links, to `admins`. Copying stops at 800 MB (free plan = 1 GB), then audio plays from Aircall.
+- Deploy with **Verify JWT off** (the function checks the sync key / webhook token / admin login itself).
+- Keys in `app_secrets`: `aircall_api_id`, `aircall_api_token`; `aircall_webhook_id/_token` are written by action `setup`.
+- Order: 0013 → deploy function → keys → actions `setup` and `sync` once → 0014 → push the website.
+
 ## Roles → team / office / in scope
 Table `teams` maps each Zoho role name to a dashboard team + office (office Canada → branch `surrey`, Pacific time); a role
 missing there shows as team "Other" in India/Ludhiana. `in_scope` (Targets tab, AI chat) = `IN_SCOPE_ROLES` in

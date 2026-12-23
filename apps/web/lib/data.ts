@@ -31,8 +31,7 @@ export const PERIODS: { key: PeriodKey; label: string }[] = [
   { key: "month", label: "This month" }, { key: "lastmonth", label: "Last month" }, { key: "last30", label: "Last 30 days" },
   { key: "custom", label: "Custom" },
 ];
-export function periodRange(p: PeriodKey, custom?: { from: string; to: string }): { from: string; to: string } {
-  const t = today();
+export function periodRange(p: PeriodKey, custom?: { from: string; to: string }, t = today()): { from: string; to: string } {
   const dow = new Date(t + "T12:00:00Z").getUTCDay(); // 0 = Sun
   switch (p) {
     case "today": return { from: t, to: t };
