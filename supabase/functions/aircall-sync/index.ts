@@ -5,6 +5,7 @@
 //   POST {"action":"setup"}  header x-sync-key    once: creates the Aircall webhook and saves its token in app_secrets.
 //   POST ?action=webhook     token in the payload  live events from Aircall
 //   POST {"action":"media","call_id":1,"kind":"recording"}  signed-in admin   returns a short-lived link for the player
+//        + "download":true  same, but sends the file itself when it is not in our storage yet
 // app_secrets: sync_key, aircall_api_id, aircall_api_token (added by Mannveer); aircall_webhook_id/_token (written by setup).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -194,7 +195,11 @@ async function media(req: Request, body: any, s: Secrets) {
     if (!error) return json({ url: data.signedUrl });
   }
   const { call } = await aircall(s, `/v1/calls/${id}`);
-  return call?.[kind] ? json({ url: call[kind] }) : json({ error: "No audio for this call" }, 404);
+  if (!call?.[kind]) return json({ error: "No audio for this call" }, 404);
+  if (!body.download) return json({ url: call[kind] });
+  const r = await fetch(call[kind]);   // not in our storage: pass the file through, the browser may not read Aircall's link directly
+  if (!r.ok) return json({ error: `Aircall download ${r.status}` }, 502);
+  return new Response(r.body, { headers: { ...CORS, "Content-Type": "application/octet-stream", "Cache-Control": "no-store" } });
 }
 
 async function sync(s: Secrets) {

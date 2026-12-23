@@ -18,15 +18,32 @@ const nice = (s: string | null | undefined) => (s ? STATUS[s] ?? s.replace(/_/g,
 type Call = any;
 type Tab = "staff" | "missed" | "calls" | "sms" | "status";
 
-function Player({ id, kind }: { id: number; kind: "recording" | "voicemail" }) {
-  const [url, setUrl] = useState(""); const [st, setSt] = useState("");
+type Kind = "recording" | "voicemail";
+const audioCall = (id: number, kind: Kind, download = false) => supabase.functions.invoke("aircall-sync", { body: { action: "media", call_id: id, kind, download } });
+function Player({ id, kind, name }: { id: number; kind: Kind; name: string }) {
+  const [url, setUrl] = useState(""); const [st, setSt] = useState(""); const [dl, setDl] = useState("");
   const load = async () => {
     setSt("Loading…");
-    const { data, error } = await supabase.functions.invoke("aircall-sync", { body: { action: "media", call_id: id, kind } });
+    const { data, error } = await audioCall(id, kind);
     if (error || !data?.url) setSt("Not available"); else { setUrl(data.url); setSt(""); }
   };
-  if (url) return <audio controls autoPlay src={url} style={{ height: 32, width: 240 }} onError={() => { setUrl(""); setSt("Link expired, press again"); }} />;
-  return <button className="btn ghost" onClick={load} disabled={st === "Loading…"}>{st || (kind === "voicemail" ? "▶ Voicemail" : "▶ Play")}</button>;
+  const save = async () => {
+    setDl("…");
+    try {
+      const { data, error } = await audioCall(id, kind, true);
+      if (error) throw error;
+      let file: Blob = data;
+      if (!(data instanceof Blob)) { const r = await fetch(data.url); if (!r.ok) throw new Error(String(r.status)); file = await r.blob(); }
+      const a = document.createElement("a"), href = URL.createObjectURL(file);
+      a.href = href; a.download = `${name}${kind === "voicemail" ? " voicemail" : ""}.${file.type.includes("wav") ? "wav" : "mp3"}`;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(href), 10_000); setDl("");
+    } catch { setDl("Failed, try again"); }
+  };
+  return <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+    {url ? <audio controls autoPlay src={url} style={{ height: 32, width: 230 }} onError={() => { setUrl(""); setSt("Link expired, press again"); }} />
+      : <button className="btn ghost" onClick={load} disabled={st === "Loading…"}>{st || (kind === "voicemail" ? "▶ Voicemail" : "▶ Play")}</button>}
+    <button className="btn ghost" onClick={save} disabled={dl === "…"} title={`Download ${kind}`} aria-label={`Download ${kind}`}>{dl === "…" ? "Downloading…" : dl || "⬇ Download"}</button>
+  </span>;
 }
 
 export default function Aircall() {
@@ -96,7 +113,9 @@ export default function Aircall() {
   const person = (id: any) => !U[id] ? <span className="muted">–</span> : U[id].staff_id ? <Link href={`/user?id=${U[id].staff_id}`}>{U[id].name}</Link> : U[id].name;
   const result = (c: Call) => isMissed(c) ? <span className="pill red">Missed</span> : c.status !== "done" ? <span className="pill amber">In progress</span>
     : c.answered_at ? <span className="pill green">{c.direction === "inbound" ? "Answered" : "Connected"}</span> : <span className="pill grey">Not connected</span>;
-  const audio = (c: Call) => <>{c.has_recording && <Player id={c.id} kind="recording" />}{c.has_voicemail && <Player id={c.id} kind="voicemail" />}{!c.has_recording && !c.has_voicemail && <span className="muted">–</span>}</>;
+  // e.g. "2026-12-23 14.08 Jaismeen Brar - Gurkiran K"
+  const fileName = (c: Call) => `${new Date(c.started_at).toLocaleString("sv-SE", { timeZone: TZ }).slice(0, 16).replace(":", ".")} ${U[c.user_id]?.name ?? "Missed"} - ${c.zoho_name || c.contact_name || c.phone || c.id}`.replace(/[\\/:*?"<>|]+/g, " ").trim();
+  const audio = (c: Call) => <>{c.has_recording && <Player id={c.id} kind="recording" name={fileName(c)} />}{c.has_voicemail && <Player id={c.id} kind="voicemail" name={fileName(c)} />}{!c.has_recording && !c.has_voicemail && <span className="muted">–</span>}</>;
   const notes = (c: Call) => [...(c.tags ?? []).map((x: string) => "#" + x), ...(c.comments ?? []).map((x: any) => x.text)].join(" · ");
   const callback = (c: Call) => back[c.id] ? `${gap(c.started_at, back[c.id].started_at)} later` : "";
 
@@ -142,7 +161,7 @@ export default function Aircall() {
           return <tr key={c.id}><td className="l">{t(c.started_at)}</td><td className="l">{client(c)}</td><td className="l">{c.phone ?? "–"}</td><td className="l">{N[c.number_id]?.name ?? "–"}</td>
             <td className="l">{REASON[c.missed_reason] ?? c.missed_reason ?? "–"}</td><td className="l" style={{ whiteSpace: "normal" }}>{rang.join(", ") || <span className="muted">–</span>}</td>
             <td className="l">{back[c.id] ? <span className="pill green">{callback(c)}</span> : <span className="pill red">No</span>}</td><td className="l">{back[c.id] ? person(back[c.id].user_id) : "–"}</td>
-            <td className="l">{c.has_voicemail ? <Player id={c.id} kind="voicemail" /> : <span className="muted">–</span>}</td></tr>; })}</tbody></table>{!missed.length && !loading && <div className="empty">No missed calls in this period.</div>}</div>
+            <td className="l">{c.has_voicemail ? <Player id={c.id} kind="voicemail" name={fileName(c)} /> : <span className="muted">–</span>}</td></tr>; })}</tbody></table>{!missed.length && !loading && <div className="empty">No missed calls in this period.</div>}</div>
         <p className="sub">Called back = we phoned the same number again, or they rang again and someone answered, within 7 days after the period.{missed.length > 500 && ` Showing 500 of ${missed.length}; the CSV has all.`}</p></>}
 
       {tab === "calls" && <><div className="filters">
@@ -150,8 +169,8 @@ export default function Aircall() {
           <select aria-label="Call type" value={dir} onChange={(e) => setDir(e.target.value)}><option value="">All calls</option><option value="outbound">Outbound</option><option value="nc">Outbound, not connected</option><option value="inbound">Inbound</option><option value="missed">Missed</option></select>
           <input aria-label="Search" placeholder="Phone or client name" value={q} onChange={(e) => setQ(e.target.value)} /><button className="btn ghost" onClick={exportCsv}>⬇ Export CSV</button></div>
         <div className="card tbl"><table><thead><tr>{["When", "Team member", "Type", "Result", "Client", "Phone", "Number", "Talk", "Recording", "Tags & notes"].map((h) => <th key={h} className="l">{h}</th>)}</tr></thead>
-        <tbody>{list.slice(0, 500).map((c) => <tr key={c.id}><td className="l">{t(c.started_at)}</td><td className="l">{person(c.user_id)}{c.transferred_to && <span className="muted"> → {c.transferred_to}</span>}</td>
-          <td className="l">{c.direction === "inbound" ? "↙ Inbound" : "↗ Outbound"}</td><td className="l">{result(c)}</td><td className="l">{client(c)}</td><td className="l">{c.phone ?? "–"}</td><td className="l">{N[c.number_id]?.name ?? "–"}</td>
+        <tbody>{list.slice(0, 500).map((c) => <tr key={c.id}><td className="l">{t(c.started_at)}</td><td className="l">{person(c.user_id)}{c.transferred_to && c.transferred_to !== U[c.user_id]?.name && <span className="muted"> → {c.transferred_to}</span>}</td>
+          <td className="l">{c.direction === "inbound" ? "↙ Inbound" : "↗ Outbound"}</td><td className="l">{result(c)}</td><td className="l" style={{ whiteSpace: "normal", maxWidth: 170 }}>{client(c)}</td><td className="l">{c.phone ?? "–"}</td><td className="l">{N[c.number_id]?.name ?? "–"}</td>
           <td className="l">{c.talk_sec ? `${Math.floor(c.talk_sec / 60)}:${String(c.talk_sec % 60).padStart(2, "0")}` : "–"}</td><td className="l">{audio(c)}</td><td className="l" style={{ whiteSpace: "normal", minWidth: 160 }}>{notes(c) || <span className="muted">–</span>}</td></tr>)}</tbody></table>
         {!list.length && !loading && <div className="empty">No calls match.</div>}</div>{list.length > 500 && <p className="sub">Showing the latest 500 of {list.length.toLocaleString()}; the CSV has all.</p>}</>}
 
