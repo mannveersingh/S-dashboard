@@ -18,7 +18,7 @@ const ICON: Record<string, string> = { leads: "👤", calls: "📞", tasks: "✅
 export default function Overview() {
   const d = useDash({ team: "Counselor", period: "month" });
   const { tick } = useLive();
-  const ids = useMemo(() => new Set(d.shown.map((s) => s.id)), [d.shown]);
+  const ids = useMemo(() => new Set(d.shownAll.map((s) => s.id)), [d.shownAll]);   // totals incl. deactivated staff (23 Dec 2026)
   const per = useMemo(() => totalsBy(d.days, (x) => x.staff_id), [d.days]);
   const all = useMemo(() => totalsBy(d.days.filter((x) => ids.has(x.staff_id)), () => "all")["all"] ?? emptyTotals(), [d.days, ids]);
   const name = Object.fromEntries(d.staff.map((s) => [s.id, s.full_name]));
@@ -35,9 +35,9 @@ export default function Overview() {
   }, [trend, ids, tFrom, tTo]);
 
   const byBranch = useMemo(() => {
-    const t = totalsBy(d.days, (x) => { const s = d.staff.find((y) => y.id === x.staff_id); return s && (!d.f.team || s.team === d.f.team) ? s.branch : undefined; });
+    const t = totalsBy(d.days, (x) => { const s = d.everyone.find((y) => y.id === x.staff_id); return s && (!d.f.team || s.team === d.f.team) ? s.branch : undefined; });   // incl. deactivated staff
     return Object.entries(BRANCH_NAME).map(([k, v]) => ({ name: v, Assigned: t[k]?.leads_assigned ?? 0, Created: t[k]?.leads_created ?? 0, Calls: t[k]?.calls_made ?? 0, Retained: t[k]?.retained ?? 0 }));
-  }, [d.days, d.staff, d.f.team]);
+  }, [d.days, d.everyone, d.f.team]);
 
   const [mix, setMix] = useState<Mix[]>([]);
   useEffect(() => { loadMix(d.range.from, d.range.to).then(setMix).catch(() => {}); }, [d.range.from, d.range.to, tick]);

@@ -20,31 +20,44 @@ const dur = (r: any) => {
   return p.length === 2 ? p[0] * 60 + p[1] : p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : 0;
 };
 const MODULES: Record<string, { table: string; fields: string; map: (r: any) => any; label: (r: any) => string }> = {
-  Leads: { table: "leads", fields: "Full_Name, Email, Phone, Mobile, Country, Owner, Created_By, Modified_By, Lead_Source, Lead_Status, Created_Time, Modified_Time",
+  Leads: { table: "leads", fields: "Full_Name, Email, Phone, Mobile, Country, Owner, Created_By, Modified_By, Lead_Source, Lead_Status, Created_Time, Modified_Time, Lead_Type, Office_Location",
     map: (r) => ({ id: r.id, full_name: r.Full_Name, email: r.Email, phone: r.Phone, mobile: r.Mobile, country: r.Country, owner_id: id(r.Owner),
       created_by_id: id(r.Created_By), modified_by_id: id(r.Modified_By), lead_source: r.Lead_Source, lead_status: r.Lead_Status,
-      created_time: r.Created_Time, modified_time: r.Modified_Time }), label: (r) => `New lead: ${r.full_name ?? ""}` },
-  Calls: { table: "calls", fields: "Subject, Owner, Created_By, Call_Type, Outgoing_Call_Status, Call_Start_Time, Call_Duration, Call_Duration_in_seconds, What_Id, $se_module, Created_Time, Modified_Time",
+      created_time: r.Created_Time, modified_time: r.Modified_Time, lead_type: r.Lead_Type, office_location: r.Office_Location }), label: (r) => `New lead: ${r.full_name ?? ""}` },
+  Calls: { table: "calls", fields: "Subject, Owner, Created_By, Call_Type, Outgoing_Call_Status, Call_Start_Time, Call_Duration, Call_Duration_in_seconds, What_Id, $se_module, Created_Time, Modified_Time, Description, Who_Id",
     map: (r) => ({ id: r.id, subject: r.Subject, owner_id: id(r.Owner), created_by_id: id(r.Created_By), call_type: r.Call_Type, call_status: r.Outgoing_Call_Status,
-      call_start_time: r.Call_Start_Time, duration_sec: dur(r), what_id: id(r.What_Id), se_module: r.$se_module, created_time: r.Created_Time, modified_time: r.Modified_Time }),
+      call_start_time: r.Call_Start_Time, duration_sec: dur(r), what_id: id(r.What_Id), se_module: r.$se_module, created_time: r.Created_Time, modified_time: r.Modified_Time,
+      description: r.Description, who_id: id(r.Who_Id) }),
     label: (r) => `Call: ${r.subject ?? ""}` },
-  Tasks: { table: "tasks", fields: "Subject, Owner, Created_By, Status, Priority, Due_Date, Closed_Time, What_Id, $se_module, Created_Time, Modified_Time",
+  Tasks: { table: "tasks", fields: "Subject, Owner, Created_By, Status, Priority, Due_Date, Closed_Time, What_Id, $se_module, Created_Time, Modified_Time, Who_Id",
     map: (r) => ({ id: r.id, subject: r.Subject, owner_id: id(r.Owner), created_by_id: id(r.Created_By), status: r.Status, priority: r.Priority, due_date: r.Due_Date,
-      closed_time: r.Closed_Time, what_id: id(r.What_Id), se_module: r.$se_module, created_time: r.Created_Time, modified_time: r.Modified_Time }),
+      closed_time: r.Closed_Time, what_id: id(r.What_Id), se_module: r.$se_module, created_time: r.Created_Time, modified_time: r.Modified_Time, who_id: id(r.Who_Id) }),
     label: (r) => `Task: ${r.subject ?? ""}` },
-  Notes: { table: "notes", fields: "Created_By, Parent_Id, Created_Time, Modified_Time",
-    map: (r) => ({ id: r.id, created_by_id: id(r.Created_By), parent_id: id(r.Parent_Id), parent_module: r.Parent_Id?.module?.api_name ?? null, created_time: r.Created_Time }),
+  Notes: { table: "notes", fields: "Created_By, Parent_Id, Created_Time, Modified_Time, Note_Content",
+    map: (r) => ({ id: r.id, created_by_id: id(r.Created_By), parent_id: id(r.Parent_Id), parent_module: r.Parent_Id?.module?.api_name ?? null, created_time: r.Created_Time,
+      modified_time: r.Modified_Time, note_content: r.Note_Content }),
     label: () => "Note added" },
   Deals: { table: "deals", fields: "Deal_Name, Owner, Counselor_Owner, Created_By, Modified_By, Stage, Amount, Date_Confirmation, Initial_Payment_Confirmation, Created_Time, Modified_Time, " +
       "Visa_Type, Visa_Category, Location, Office_Location, Pipeline, Payment_Currency, Full_Payment3, Initial_Payment2, Second_Payment2, Second_Payment_Confermation, " +
-      "Other_Payment_Amount1, Other_Payment_Confirmation, Reason_For_Loss__s, Retained_Date, Retained, Payment_Mode, SP_2_Inst, SP_1_Inst_Confermation, SP_3_Inst, SP_2_Inst_Confermation, SP_4_Inst, SP_3_Inst_Confermation",
+      "Other_Payment_Amount1, Other_Payment_Confirmation, Reason_For_Loss__s, Retained_Date, Retained, Payment_Mode, SP_2_Inst, SP_1_Inst_Confermation, SP_3_Inst, SP_2_Inst_Confermation, SP_4_Inst, SP_3_Inst_Confermation, " +
+      "Contact_Name, Group_Code, Initial_Payment_Request, Reason_of_loss, NOC_Balance, Second_Payment_Date_Confirmation",
     map: (r) => ({ id: r.id, deal_name: r.Deal_Name, owner_id: id(r.Owner), counselor_owner_id: id(r.Counselor_Owner), created_by_id: id(r.Created_By), modified_by_id: id(r.Modified_By),
       stage: r.Stage, amount: r.Amount, date_confirmation: r.Date_Confirmation, initial_payment: r.Initial_Payment_Confirmation, created_time: r.Created_Time, modified_time: r.Modified_Time,
       visa_type: r.Visa_Type, visa_category: r.Visa_Category, visa_country: r.Location, office_location: r.Office_Location, pipeline: r.Pipeline, currency: r.Payment_Currency,
       full_payment: r.Full_Payment3, initial_amount: r.Initial_Payment2, second_amount: r.Second_Payment2, second_payment_conf: r.Second_Payment_Confermation,
       other_amount: r.Other_Payment_Amount1, other_payment_conf: r.Other_Payment_Confirmation, reason_for_loss: r.Reason_For_Loss__s, retained_date: r.Retained_Date, retained: r.Retained,
-      payment_mode: r.Payment_Mode, sp2: r.SP_2_Inst, sp2_conf: r.SP_1_Inst_Confermation, sp3: r.SP_3_Inst, sp3_conf: r.SP_2_Inst_Confermation, sp4: r.SP_4_Inst, sp4_conf: r.SP_3_Inst_Confermation }),
+      payment_mode: r.Payment_Mode, sp2: r.SP_2_Inst, sp2_conf: r.SP_1_Inst_Confermation, sp3: r.SP_3_Inst, sp3_conf: r.SP_2_Inst_Confermation, sp4: r.SP_4_Inst, sp4_conf: r.SP_3_Inst_Confermation,
+      contact_id: id(r.Contact_Name), group_code: r.Group_Code, initial_payment_request: r.Initial_Payment_Request, reason_of_loss: r.Reason_of_loss,
+      noc_balance: r.NOC_Balance, second_payment_date: r.Second_Payment_Date_Confirmation }),
     label: (r) => `Deal: ${r.deal_name ?? ""} (${r.stage ?? ""})` },
+  // 23 Dec 2026 (Mannveer): everything the emails read from Zoho – client contacts and meetings too (migration 0012)
+  Contacts: { table: "contacts", fields: "Full_Name, Email, Phone, Mobile, Owner, Created_By, Created_Time, Modified_Time",
+    map: (r) => ({ id: r.id, full_name: r.Full_Name, email: r.Email, phone: r.Phone, mobile: r.Mobile, owner_id: id(r.Owner), created_by_id: id(r.Created_By),
+      created_time: r.Created_Time, modified_time: r.Modified_Time }), label: (r) => `New contact: ${r.full_name ?? ""}` },
+  Events: { table: "meetings", fields: "Event_Title, Owner, Created_By, Start_DateTime, End_DateTime, What_Id, Who_Id, $se_module, Created_Time, Modified_Time",
+    map: (r) => ({ id: r.id, subject: r.Event_Title, owner_id: id(r.Owner), created_by_id: id(r.Created_By), start_time: r.Start_DateTime, end_time: r.End_DateTime,
+      what_id: id(r.What_Id), who_id: id(r.Who_Id), se_module: r.$se_module, created_time: r.Created_Time, modified_time: r.Modified_Time }),
+    label: (r) => `Meeting: ${r.subject ?? ""}` },
 };
 
 // ---------- Zoho auth (access token cached in app_secrets so we stay far under Zoho's token limits)
@@ -99,7 +112,8 @@ async function syncStaff(tok: string) {
   const teams = Object.fromEntries(((await sb.from("teams").select("*")).data ?? []).map((t: any) => [t.role_name, t]));
   const rows: any[] = [];
   for (let page = 1; page < 10; page++) {
-    const j = await (await fetch(`${CRM}/users?type=ActiveUsers&page=${page}&per_page=200`, { headers: { Authorization: `Zoho-oauthtoken ${tok}` } })).json();
+    // AllUsers (23 Dec 2026): deactivated users are updated too (status 'disabled'), so the dashboard never shows them as active
+    const j = await (await fetch(`${CRM}/users?type=AllUsers&page=${page}&per_page=200`, { headers: { Authorization: `Zoho-oauthtoken ${tok}` } })).json();
     for (const u of j.users ?? []) {
       const role = u.role?.name ?? ""; const t = teams[role] ?? { team: "Other", office: "India" };
       const office = role.includes("Canada") ? "Canada" : t.office;
@@ -179,6 +193,25 @@ async function syncAttendance(tok: string, from: Date, to: Date) {
   return total;
 }
 
+// ---------- Zoho Sign requests (read-only) -> sign_requests, last 3 days (23 Dec 2026)
+async function syncSign(tok: string, now: Date) {
+  const since = now.getTime() - 3 * 86400_000; const rows: any[] = [];
+  for (let idx = 1; idx < 5000; idx += 100) {
+    const data = { page_context: { row_count: 100, start_index: idx, sort_column: "created_time", sort_order: "DESC" } };
+    const r = await fetch(`https://sign.zoho.in/api/v1/requests?data=${encodeURIComponent(JSON.stringify(data))}`, { headers: { Authorization: `Zoho-oauthtoken ${tok}` } });
+    if (!r.ok) throw new Error(`Sign ${r.status}: ${(await r.text()).slice(0, 150)}`);
+    const j = await r.json(); const reqs = j.requests ?? [];
+    for (const q of reqs) {
+      if (Number(q.created_time) < since) continue;
+      rows.push({ id: String(q.request_id), name: q.request_name, owner_email: String(q.owner_email ?? q.owner?.owner_email ?? "").toLowerCase(), status: q.request_status,
+        created_time: new Date(Number(q.created_time)).toISOString(), modified_time: q.modified_time ? new Date(Number(q.modified_time)).toISOString() : null });
+    }
+    if (!j.page_context?.has_more_rows || !reqs.length || Number(reqs[reqs.length - 1].created_time) < since) break;
+  }
+  if (rows.length) await upsert("sign_requests", rows);
+  return rows.length;
+}
+
 // ---------- Sent report emails (Zoho Mail Sent folder -> email_log). Read-only on Zoho Mail.
 const MAIL = "https://mail.zoho.in/api/accounts/4729951000000002002";
 const SENT_FOLDER = "4729951000000002022";
@@ -250,6 +283,7 @@ Deno.serve(async (req) => {
       // attendance for the last 3 days every run (check-ins change during the day)
       await step("attendance", () => syncAttendance(tok, new Date(now.getTime() - 3 * 86400_000), new Date(now.getTime() + 5.5 * 3600_000)));
       if (now.getUTCMinutes() < 10) await step("staff", () => syncStaff(tok));   // staff list once an hour
+      if (now.getUTCMinutes() < 10) await step("sign", () => syncSign(tok, now));  // Zoho Sign requests once an hour
       await step("emails", () => syncEmails(tok, 25));                          // sent report emails -> Emails tab
       if (events.length) await sb.from("live_events").insert(events.slice(-300));
     }

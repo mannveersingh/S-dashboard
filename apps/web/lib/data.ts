@@ -64,6 +64,11 @@ export async function loadStaff(): Promise<Staff[]> {
   const { data, error } = await supabase.from("staff").select("*").eq("status", "active").order("full_name");
   if (error) throw error; return data as Staff[];
 }
+/** Everyone incl. deactivated users (23 Dec 2026): branch totals keep the retained clients of former staff. */
+export async function loadStaffAll(): Promise<Staff[]> {
+  const { data, error } = await supabase.from("staff").select("*").order("full_name");
+  if (error) throw error; return data as Staff[];
+}
 export async function loadBranches(): Promise<Branch[]> {
   const { data, error } = await supabase.from("branches").select("*").order("name");
   if (error) throw error; return data as Branch[];

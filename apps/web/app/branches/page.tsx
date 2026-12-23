@@ -16,10 +16,10 @@ export default function Branches() {
     const t = today();
     loadDays(t.slice(0, 8) + "01", t).then((rows) => {
       const m: Record<string, number> = {};
-      rows.forEach((r) => { const s = d.staff.find((x) => x.id === r.staff_id); if (s) m[s.branch] = (m[s.branch] ?? 0) + r.retained; });
+      rows.forEach((r) => { const s = d.everyone.find((x) => x.id === r.staff_id); if (s) m[s.branch] = (m[s.branch] ?? 0) + r.retained; });   // incl. deactivated staff
       setMtd(m);
     }).catch(() => {});
-  }, [d.staff, tick]);
+  }, [d.everyone, tick]);
   const staffOf = (code: string) => d.staff.filter((s) => s.branch === code && (!d.f.team || s.team === d.f.team));
   const per = useMemo(() => totalsBy(d.days, (x) => x.staff_id), [d.days]);
   return (<>
@@ -27,7 +27,8 @@ export default function Branches() {
     <Filters f={{ ...d.f, branch: "" }} set={(f) => d.setF({ ...f, branch: "" })} />
     <div className="grid c3">{br.map((b) => {
       const people = staffOf(b.code);
-      const t: Totals = people.reduce((acc, s) => { const x = per[s.id]; if (x) (Object.keys(acc) as (keyof Totals)[]).forEach((k) => (acc[k] += x[k])); return acc; }, emptyTotals());
+      const all = d.everyone.filter((s) => s.branch === b.code && (!d.f.team || s.team === d.f.team));   // totals incl. former staff
+      const t: Totals = all.reduce((acc, s) => { const x = per[s.id]; if (x) (Object.keys(acc) as (keyof Totals)[]).forEach((k) => (acc[k] += x[k])); return acc; }, emptyTotals());
       const rate = pct(t.leads_contacted_24h, t.leads_assigned); const got = mtd[b.code] ?? 0; const p = Math.min(100, pct(got, b.monthly_target) ?? 0);
       const top = [...people].sort((a, c) => score(per[c.id] ?? emptyTotals(), d.open[c.id]) - score(per[a.id] ?? emptyTotals(), d.open[a.id])).slice(0, 5);
       const mgr = d.staff.find((s) => s.id === b.manager_id);
